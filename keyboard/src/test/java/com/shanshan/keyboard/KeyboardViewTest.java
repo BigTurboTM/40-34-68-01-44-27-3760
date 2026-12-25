@@ -307,20 +307,96 @@ public class KeyboardViewTest {
         typed();
     }
 
+    /** Lands below the key, and lifts this much higher. */
+    private void tapBelow(String key, float up) {
+        RectF bounds = new RectF(place(key));
+        float y = view.getHeight() - 1;
+        touch(MotionEvent.ACTION_DOWN, bounds.centerX(), y);
+        touch(MotionEvent.ACTION_MOVE, bounds.centerX(), y - up * bounds.height());
+        touch(MotionEvent.ACTION_UP, bounds.centerX(), y - up * bounds.height());
+    }
+
+    @Test
+    public void lowTapsType() {
+        tapBelow("Space", 0);
+        tapBelow(".", .3f);
+        tapBelow("Enter", 0);
+        tapBelow("123", 0);
+        tapBelow("Left", 0);
+        typed(" ", ".", "Enter", "Left");
+    }
+
+    @Test
+    public void aLowTapKeepsItsOrderWithTheNextThumb() {
+        float below = (view.getHeight() - 1 - place("Space").centerY()) / place("Space").height();
+        touches(MotionEvent.ACTION_DOWN, 0, below, "Space");
+        touches(MotionEvent.ACTION_POINTER_DOWN, 1, below, "Space", "h");
+        typed(" ");
+        touches(MotionEvent.ACTION_POINTER_UP, 1, below, "Space", "h");
+        wait(1000);
+        typed("h");
+    }
+
+    @Test
+    public void aFingerThatHoldsThePhoneTypesNothing() {
+        float below = (view.getHeight() - 1 - place("Enter").centerY()) / place("Enter").height();
+        touches(MotionEvent.ACTION_DOWN, 0, below, "Enter");
+        wait(500);
+        touches(MotionEvent.ACTION_POINTER_DOWN, 1, below, "Enter", "h");
+        touches(MotionEvent.ACTION_POINTER_UP, 1, below, "Enter", "h");
+        touches(MotionEvent.ACTION_UP, 0, below, "Enter");
+        typed("h");
+    }
+
     /** The system takes the finger away once it knows that it's a swipe to leave the app. */
     @Test
     public void leavingTheAppTypesNothing() {
-        for (String name : new String[] {"Space", ".", "Enter"}) {
+        Words words = new Words("keyboard");
+        words.sure = words.all.get(0);
+        view.setSuggestions(words);
+        layOut();
+        for (String name : new String[] {"Space", ".", "Enter", "123"}) {
             RectF key = place(name);
             touch(MotionEvent.ACTION_DOWN, key.centerX(), view.getHeight() - 1);
-            touch(MotionEvent.ACTION_MOVE, key.centerX(), key.centerY());
-            // Slowly, so that it takes longer than holding a key
-            wait(300);
-            touch(MotionEvent.ACTION_MOVE, key.centerX(), key.top - 100);
-            touch(MotionEvent.ACTION_CANCEL, key.centerX(), key.top - 200);
+            touch(MotionEvent.ACTION_MOVE, key.centerX(), view.getHeight() - 20);
+            touch(MotionEvent.ACTION_CANCEL, key.centerX(), view.getHeight() - 30);
+            // Also if the system leaves the finger to the keyboard
+            tapBelow(name, 2);
         }
         wait(1000);
         typed();
+        assertNull(words.chosen);
+        assertNotNull(view.boundsOf(Key.get("q")));
+    }
+
+    @Test
+    public void aSwipeUpThatStartsTooHighTypesNothing() {
+        swipe("Space", 0, -2);
+        swipe("Enter", 0, -.5f);
+        typed();
+        swipe("Space", 0, -.3f);
+        typed(" ");
+    }
+
+    @Test
+    public void thumbsReachTheLastRow() {
+        assertEquals(11, (view.getHeight() - place("Space").bottom) / PIXELS_PER_MM, .1);
+        view.setPadding(0, 0, 0, 63);
+        layOut();
+        assertEquals("the same with the system's line", 11, (view.getHeight() - place("Space").bottom) / PIXELS_PER_MM, .1);
+        float height = place("g").height();
+        view.setRoomBelow(26);
+        layOut();
+        assertEquals(26 * 10.8, view.getHeight() - place("Space").bottom, 1);
+        assertEquals(height, place("g").height(), 1);
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h411dp-420dpi")
+    public void aWideScreenHasNoRoomToSpare() {
+        view.measure(View.MeasureSpec.makeMeasureSpec(2520, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        view.layout(0, 0, 2520, view.getMeasuredHeight());
+        assertEquals(1.8 * 10.8, view.getHeight() - place("Space").bottom, 1);
     }
 
     @Test

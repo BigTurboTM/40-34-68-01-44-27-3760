@@ -32,6 +32,10 @@ public final class KeyboardView extends View {
     /** The height of the bar with suggestions, next to a row of letters. */
     private static final float BAR_HEIGHT = .75f;
     private static final float MARGIN = 1.8f, GAP = 1;
+    /** From the last row to the edge of the screen. Thumbs reach the space bar there without losing the grip on the phone. */
+    public static final float ROOM_BELOW = 16;
+    /** Only screens that are at least this much taller than wide have that room. */
+    private static final float TALL = 1.5f;
     /** How much of the screen the keys take at most, for screens that are wider than tall. */
     private static final float MAX_SCREEN_SHARE = .5f;
 
@@ -39,6 +43,8 @@ public final class KeyboardView extends View {
     private static final int REPEAT_INTERVAL_MS = 40;
     /** A finger that rests on a letter this long without moving down holds the letter. */
     private static final int HOLD_MS = 200;
+    /** A finger that rests below the keys this long holds the phone and doesn't type. */
+    private static final int GRIP_MS = 400;
     /** How long a letter stays down that was typed as the finger lifted. Games look for keys once per frame. */
     private static final int SHORTEST_PRESS_MS = 40;
     /**
@@ -81,6 +87,11 @@ public final class KeyboardView extends View {
     private static final class Finger {
         final Key key;
         final float startX, startY;
+        /**
+         * It landed below the last row, where thumbs land that reach low, but also swipes to leave the app and fingers that
+         * hold the phone. So it only types when it lifts soon and near its start.
+         */
+        final boolean below;
         /** The letter isn't typed yet, because this can become a swipe. */
         boolean waiting;
         /** The word that a swipe up takes instead, or null. */
@@ -98,8 +109,9 @@ public final class KeyboardView extends View {
         /** Holds the letter or repeats the key. */
         Runnable later;
 
-        Finger(Key key, float x, float y) {
+        Finger(Key key, float x, float y, boolean below) {
             this.key = key;
+            this.below = below;
             startX = x;
             startY = y;
         }
@@ -134,6 +146,7 @@ public final class KeyboardView extends View {
     private final Set<Key> stayed = new HashSet<>();
     private final KeyTap keyTap;
     private boolean vibrate = true, swipeForSymbols = true;
+    private float roomBelow = ROOM_BELOW;
 
     /** Null if there are none. */
     private Suggestions suggestions;
@@ -181,6 +194,18 @@ public final class KeyboardView extends View {
     /** A light vibration for every key. */
     public void setVibrate(boolean vibrate) {
         this.vibrate = vibrate;
+    }
+
+    /**
+     * How far the last row is from the lower edge of a tall screen, in units. It never gets into the padding, which is for the
+     * system.
+     */
+    public void setRoomBelow(float units) {
+        if (units != roomBelow) {
+            roomBelow = units;
+            requestLayout();
+            arrange();
+        }
     }
 
     public void setTint(Tint tint) {
@@ -276,12 +301,19 @@ public final class KeyboardView extends View {
         return GAP * (page.size() - (suggestions != null ? 0 : 1));
     }
 
+    /** From the last row to the lower edge, in pixels. */
+    private float roomBelow(int width) {
+        float least = getPaddingBottom() + MARGIN * unit(width);
+        boolean isTall = getResources().getDisplayMetrics().heightPixels >= TALL * width;
+        return isTall ? Math.max(least, roomBelow * unit(width)) : least;
+    }
+
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
-        float wanted = (rows() * ROW_HEIGHT + gaps() + 2 * MARGIN) * unit(width);
+        float wanted = (rows() * ROW_HEIGHT + gaps() + MARGIN) * unit(width);
         float most = MAX_SCREEN_SHARE * getResources().getDisplayMetrics().heightPixels;
-        int height = Math.round(Math.min(wanted, most)) + getPaddingTop() + getPaddingBottom();
+        int height = Math.round(Math.min(wanted, most) + roomBelow(width)) + getPaddingTop();
         setMeasuredDimension(width, resolveSize(height, heightSpec));
     }
 
@@ -303,7 +335,7 @@ public final class KeyboardView extends View {
         barBounds.setEmpty();
         float u = unit(), gap = GAP * u;
         float left = getPaddingLeft() + MARGIN * u, right = getWidth() - getPaddingRight() - MARGIN * u;
-        float top = getPaddingTop() + MARGIN * u, bottom = getHeight() - getPaddingBottom() - MARGIN * u;
+        float top = getPaddingTop() + MARGIN * u, bottom = getHeight() - roomBelow(getWidth());
         float height = (bottom - top - gaps() * u) / rows();
         if (right <= left || height <= 0) {
             return;
@@ -613,7 +645,7 @@ public final class KeyboardView extends View {
                 for (int i = 0; i < event.getPointerCount(); i++) {
                     Finger finger = fingers.get(event.getPointerId(i));
                     if (finger != null) {
-                        follow(finger, event.getX(i), event.getY(i));
+                        follow(event.getPointerId(i), finger, event.getX(i), event.getY(i));
                     }
                 }
                 break;
@@ -649,11 +681,20 @@ public final class KeyboardView extends View {
         if (key == null) {
             return;
         }
-        tap();
-        Finger finger = new Finger(key, x, y);
+        Finger finger = new Finger(key, x, y, y > boundsOf(key).bottom && isInLastRow(key));
         fingers.put(id, finger);
+        if (finger.below) {
+            finger.waiting = true;
+            finger.later = () -> {
+                fingers.remove(id);
+                invalidate();
+            };
+            handler.postDelayed(finger.later, GRIP_MS);
+            return;
+        }
+        tap();
         if (key.kind == Key.Kind.PAGE) {
-            turnTo(key == Key.SYMBOLS ? pages.symbols : pages.letters);
+            turnTo(key);
             return;
         }
         if (key == Key.SPACE) {
@@ -672,7 +713,7 @@ public final class KeyboardView extends View {
         }
     }
 
-    /** A swipe up from the edge below, to leave the app, starts on these keys. The system then takes the finger away. */
+    /** A swipe up to leave the app can start on these keys if it starts too high for the system. */
     private boolean isInLastRow(Key key) {
         for (Pages.Cell cell : page.get(page.size() - 1)) {
             if (cell.key == key) {
@@ -706,6 +747,19 @@ public final class KeyboardView extends View {
 
     /** Types the letter, or the symbol or word if the swipe got far enough. */
     private void typeWaiting(Finger finger) {
+        if (finger.below) {
+            tap();
+            if (finger.key.kind == Key.Kind.PAGE) {
+                finger.waiting = false;
+                cancelLater(finger);
+                turnTo(finger.key);
+            } else {
+                type(finger, finger.key, REPEAT_DELAY_MS);
+                // It can stay to hold the phone, so it doesn't hold the key
+                cancelLater(finger);
+            }
+            return;
+        }
         RectF bounds = boundsOf(finger.key);
         if (finger.enough && finger.word != null) {
             motion.forgetSwipe(finger.key);
@@ -732,14 +786,23 @@ public final class KeyboardView extends View {
         }
     }
 
-    private void follow(Finger finger, float x, float y) {
+    /** @return false if the finger swiped up to leave the app, and types nothing anymore */
+    private boolean follow(int id, Finger finger, float x, float y) {
         RectF bounds = boundsOf(finger.key);
         if (!finger.waiting || bounds == null) {
-            return;
+            return true;
+        }
+        if (finger.word == null && isInLastRow(finger.key) && finger.startY - y > SWIPE_SHARE * bounds.height()) {
+            cancelLater(finger);
+            fingers.remove(id);
+            return false;
+        }
+        if (finger.below) {
+            return true;
         }
         finger.left = Math.abs(y - finger.startY) > LEFT_SHARE * bounds.height();
         if (finger.word == null && symbolOf(finger.key) == null) {
-            return;
+            return true;
         }
         finger.way = (y - finger.startY) / bounds.height();
         float way = finger.word != null ? -finger.way : finger.way, swipe = 0;
@@ -754,6 +817,7 @@ public final class KeyboardView extends View {
         } else if (swipe < SWIPE_UNDONE) {
             finger.enough = false;
         }
+        return true;
     }
 
     private void letGo() {
@@ -780,10 +844,9 @@ public final class KeyboardView extends View {
             return;
         }
         Finger finger = fingers.get(id);
-        if (finger == null) {
+        if (finger == null || !follow(id, finger, x, y)) {
             return;
         }
-        follow(finger, x, y);
         boolean waited = finger.waiting;
         if (waited) {
             typeWaiting(finger);
@@ -814,12 +877,13 @@ public final class KeyboardView extends View {
         }
     }
 
-    private void turnTo(List<List<Pages.Cell>> next) {
+    /** @param to the key that leads to the page */
+    private void turnTo(Key to) {
         Set<Key> before = new HashSet<>();
         for (Slot slot : slots) {
             before.add(slot.key);
         }
-        page = next;
+        page = to == Key.SYMBOLS ? pages.symbols : pages.letters;
         arrange();
         stayed.clear();
         for (Slot slot : slots) {
