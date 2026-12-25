@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroller"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            style="@style/Heading"
+            android:text="@string/app_name"
+            android:textSize="28sp" />
+
+        <LinearLayout
+            android:id="@+id/steps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/turn_on"
+                style="@style/Step"
+                android:text="@string/setup_turn_on" />
+
+            <TextView
+                style="@style/Why"
+                android:text="@string/setup_turn_on_why" />
+
+            <Button
+                android:id="@+id/choose"
+                style="@style/Step"
+                android:text="@string/setup_choose" />
+
+            <TextView
+                style="@style/Why"
+                android:text="@string/setup_choose_why" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/done"
+            style="@style/Why"
+            android:text="@string/setup_done"
+            android:visibility="gone" />
+
+        <Switch
+            android:id="@+id/vibrate"
+            style="@style/Setting"
+            android:text="@string/setting_vibrate" />
+
+        <Switch
+            android:id="@+id/swipe"
+            style="@style/Setting"
+            android:text="@string/setting_swipe" />
+
+        <TextView
+            style="@style/Heading"
+            android:text="@string/setup_try" />
+
+        <EditText
+            android:id="@+id/message"
+            style="@style/Field"
+            android:hint="@string/setup_try_message"
+            android:imeOptions="actionNone"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences" />
+
+        <EditText
+            android:id="@+id/search"
+            style="@style/Field"
+            android:hint="@string/setup_try_search"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/email"
+            style="@style/Field"
+            android:hint="@string/setup_try_email"
+            android:imeOptions="actionNext"
+            android:importantForAutofill="no"
+            android:inputType="textEmailAddress" />
+
+        <EditText
+            android:id="@+id/number"
+            style="@style/Field"
+            android:hint="@string/setup_try_number"
+            android:imeOptions="actionNext"
+            android:importantForAutofill="no"
+            android:inputType="numberDecimal|numberSigned" />
+
+        <EditText
+            android:id="@+id/password"
+            style="@style/Field"
+            android:hint="@string/setup_try_password"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textPassword" />
+    </LinearLayout>
+</ScrollView>

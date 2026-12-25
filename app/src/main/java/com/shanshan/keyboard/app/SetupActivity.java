@@ -1,0 +1,65 @@
+package com.shanshan.keyboard.app;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.os.Bundle;
+import android.provider.Settings.Secure;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.CompoundButton;
+import android.widget.Switch;
+
+/** Helps to turn the keyboard on, and has its settings and a place to try it. */
+public final class SetupActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.setup);
+        getWindow().setDecorFitsSystemWindows(false);
+        findViewById(R.id.scroller).setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                    | WindowInsets.Type.ime());
+            view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        findViewById(R.id.turn_on).setOnClickListener(view ->
+                startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        findViewById(R.id.choose).setOnClickListener(view ->
+                getSystemService(InputMethodManager.class).showInputMethodPicker());
+        connect(R.id.vibrate, Settings.VIBRATE);
+        connect(R.id.swipe, Settings.SWIPE);
+    }
+
+    private void connect(int id, String setting) {
+        CompoundButton button = this.<Switch>findViewById(id);
+        button.setChecked(Settings.of(this).getBoolean(setting, true));
+        button.setOnCheckedChangeListener((view, on) -> Settings.of(this).edit().putBoolean(setting, on).apply());
+    }
+
+    /** Also after the system's dialog with the keyboards closes, which only takes the focus away. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            showProgress();
+        }
+    }
+
+    private void showProgress() {
+        boolean isOn = false;
+        for (InputMethodInfo keyboard : getSystemService(InputMethodManager.class).getEnabledInputMethodList()) {
+            isOn |= keyboard.getPackageName().equals(getPackageName());
+        }
+        String chosen = Secure.getString(getContentResolver(), Secure.DEFAULT_INPUT_METHOD);
+        ComponentName name = chosen == null ? null : ComponentName.unflattenFromString(chosen);
+        boolean isChosen = isOn && name != null && name.getPackageName().equals(getPackageName());
+        findViewById(R.id.turn_on).setEnabled(!isOn);
+        findViewById(R.id.choose).setEnabled(isOn && !isChosen);
+        findViewById(R.id.steps).setVisibility(isChosen ? View.GONE : View.VISIBLE);
+        findViewById(R.id.done).setVisibility(isChosen ? View.VISIBLE : View.GONE);
+    }
+}
