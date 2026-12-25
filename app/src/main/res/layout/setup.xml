@@ -57,6 +57,20 @@
             android:text="@string/setting_swipe" />
 
         <TextView
+            android:id="@+id/lift_label"
+            style="@style/Setting"
+            android:gravity="center_vertical"
+            android:labelFor="@id/lift"
+            android:text="@string/setting_lift" />
+
+        <SeekBar
+            android:id="@+id/lift"
+            style="@style/Wide"
+            android:layout_marginBottom="12dp"
+            android:max="26"
+            android:min="2" />
+
+        <TextView
             style="@style/Heading"
             android:text="@string/setup_try" />
 
