@@ -408,6 +408,28 @@ public class KeyboardViewTest {
         }
     }
 
+    private Bitmap draw() {
+        Bitmap picture = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(picture));
+        return picture;
+    }
+
+    @Test
+    public void aPictureLightsTheKeysUntilItIsCleared() {
+        layOut();
+        int before = green(draw(), 540, 10);
+        int[] picture = new int[KeyboardView.PICTURE_WIDTH * KeyboardView.PICTURE_HEIGHT];
+        Arrays.fill(picture, 0xFF20FF20);
+        view.setPicture(picture, 16);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        int lit = green(draw(), 540, 10);
+        assertTrue(lit + " after " + before, lit > before + 30);
+        view.setTint(new Tint(0xFFFF0000, 0xFFFF0000));
+        assertEquals("the picture stays", lit, green(draw(), 540, 10));
+        view.clearPicture();
+        assertTrue(green(draw(), 540, 10) < lit - 30);
+    }
+
     private static int green(Bitmap picture, float x, float y) {
         return picture.getPixel((int) x, (int) y) >> 8 & 0xFF;
     }

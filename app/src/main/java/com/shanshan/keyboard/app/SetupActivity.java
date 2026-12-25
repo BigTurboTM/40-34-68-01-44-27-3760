@@ -32,6 +32,16 @@ public final class SetupActivity extends Activity {
                 getSystemService(InputMethodManager.class).showInputMethodPicker());
         connect(R.id.vibrate, Settings.VIBRATE);
         connect(R.id.swipe, Settings.SWIPE);
+        CompoundButton screenLight = this.<Switch>findViewById(R.id.screen_light);
+        screenLight.setChecked(Settings.of(this).getBoolean(Settings.SCREEN_LIGHT, false));
+        screenLight.setOnCheckedChangeListener((view, on) -> {
+            Settings.of(this).edit().putBoolean(Settings.SCREEN_LIGHT, on).apply();
+            if (on) {
+                ScreenLight.start(this);
+            } else {
+                ScreenLight.stop(this);
+            }
+        });
     }
 
     private void connect(int id, String setting) {

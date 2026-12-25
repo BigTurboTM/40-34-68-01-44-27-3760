@@ -15,6 +15,8 @@
     <string name="setup_try_password">Password</string>
     <string name="setting_vibrate">Vibrate on key press</string>
     <string name="setting_swipe">Swipe down on a key for its symbol</string>
+    <string name="setting_screen_light">Light from the screen</string>
+    <string name="setting_screen_light_why">The keys reflect what is above them. Android calls this recording the screen. The keyboard only makes a tiny copy while it is open, and never saves it. When this is off, the light has the colors of the app.</string>
 
     <string name="enter_go">Go</string>
     <string name="enter_search">Search</string>

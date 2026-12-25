@@ -56,6 +56,15 @@
             style="@style/Setting"
             android:text="@string/setting_swipe" />
 
+        <Switch
+            android:id="@+id/screen_light"
+            style="@style/Setting"
+            android:text="@string/setting_screen_light" />
+
+        <TextView
+            style="@style/Why"
+            android:text="@string/setting_screen_light_why" />
+
         <TextView
             style="@style/Heading"
             android:text="@string/setup_try" />

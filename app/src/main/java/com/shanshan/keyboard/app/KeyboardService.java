@@ -1,6 +1,5 @@
 package com.shanshan.keyboard.app;
 
-import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -16,11 +15,11 @@ import android.view.inputmethod.EditorInfo;
 
 import com.shanshan.keyboard.KeyboardView;
 import com.shanshan.keyboard.Pages;
-import com.shanshan.keyboard.Tint;
 
 /** What Android sees as the keyboard. */
 public final class KeyboardService extends InputMethodService {
-    private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> showLight();
+    private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> this.colors.show();
+    private AppColors colors;
     private TextKeys keys;
     private KeyboardView view;
 
@@ -32,12 +31,18 @@ public final class KeyboardService extends InputMethodService {
                 view.invalidate();
             }
         });
+        colors = new AppColors(this, tint -> {
+            if (view != null) {
+                view.setTint(tint);
+            }
+        });
         WallpaperManager.getInstance(this).addOnColorsChangedListener(onWallpaper, new Handler(Looper.getMainLooper()));
     }
 
     @Override
     public void onDestroy() {
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
+        colors.stop();
         super.onDestroy();
     }
 
@@ -55,7 +60,7 @@ public final class KeyboardService extends InputMethodService {
             leaveRoom(insets);
             return insets;
         });
-        showLight();
+        colors.show();
         return view;
     }
 
@@ -67,19 +72,6 @@ public final class KeyboardService extends InputMethodService {
             // The window can be in the middle of a layout, which would keep the old height and squeeze the keys
             view.post(view::requestLayout);
         }
-    }
-
-    private void showLight() {
-        if (view == null) {
-            return;
-        }
-        WallpaperColors colors = WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
-        if (colors == null) {
-            view.setTint(Tint.NONE);
-            return;
-        }
-        int main = colors.getPrimaryColor().toArgb();
-        view.setTint(new Tint(main, colors.getSecondaryColor() == null ? main : colors.getSecondaryColor().toArgb()));
     }
 
     @Override
@@ -94,6 +86,11 @@ public final class KeyboardService extends InputMethodService {
         SharedPreferences settings = Settings.of(this);
         view.setVibrate(settings.getBoolean(Settings.VIBRATE, true));
         view.setSwipeForSymbols(settings.getBoolean(Settings.SWIPE, true));
+        colors.show(field.packageName);
+        ScreenLight.showOn(view);
+        if (settings.getBoolean(Settings.SCREEN_LIGHT, false)) {
+            ScreenLight.startQuietly(this);
+        }
         if (!restarting) {
             // An app can restart the field with every letter, and the page has to stay then
             view.setPages(pagesFor(field, shouldOfferSwitchingToNextInputMethod()));
@@ -124,6 +121,7 @@ public final class KeyboardService extends InputMethodService {
     @Override
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
+        ScreenLight.showOn(null);
         super.onFinishInputView(finishing);
     }
 

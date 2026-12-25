@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Never add the INTERNET permission: this app sees everything that is typed on the phone. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for the light from the screen, see ScreenLight -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/icon"
@@ -19,6 +23,18 @@
                 android:name="android.view.im"
                 android:resource="@xml/input_method" />
         </service>
+
+        <service
+            android:name=".ScreenLight"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <activity
+            android:name=".ScreenLight$Ask"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".SetupActivity"

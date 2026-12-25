@@ -2,6 +2,12 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## Next version
+
+- **Rainy street.** The ground reflects street lights in the colors of the app's icon, instead of one large glow from the wallpaper.
+- **Light from the screen.** A switch, off at first: the ground reflects what is above the keyboard. The light glides between
+  pictures at the screen's full rate, where Moonlight's moved in steps.
+
 ## 0.1
 
 The starting point is the keyboard of shanshan-moonlight, branch `claude/project-thread-rsj0o1` at `655d481`. New since then:
