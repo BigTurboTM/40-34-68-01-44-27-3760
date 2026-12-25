@@ -2,10 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-// Every version has to be signed with the same key, or Android refuses to update the app. The key isn't in this
-// repository, because the repository is public. See "Making a release" in the README.
-def releaseKey = System.getenv('KEYBOARD_KEYSTORE')
-
 // Raise this for every release: Android refuses to update to a lower number
 def build = 3
 
@@ -21,24 +17,13 @@ android {
         versionName "0.1.${build}"
     }
 
-    signingConfigs {
-        if (releaseKey) {
-            release {
-                storeFile file(releaseKey)
-                storePassword System.getenv('KEYBOARD_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('KEYBOARD_KEY_ALIAS')
-                keyPassword System.getenv('KEYBOARD_KEYSTORE_PASSWORD')
-            }
-        }
-    }
-
     buildTypes {
         debug {
             // So that it can be installed next to the released one
             applicationIdSuffix '.debug'
         }
+        // Signed by .github/workflows/release.yml
         release {
-            signingConfig releaseKey ? signingConfigs.release : null
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }

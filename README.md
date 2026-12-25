@@ -46,16 +46,12 @@ With JDK 17 or later and the Android SDK (platform 36) at `ANDROID_HOME`:
 
 ## Making a release
 
+Raise `build` in `app/build.gradle`. When that change reaches `main`, `.github/workflows/release.yml` builds, signs and publishes the
+app as a GitHub release. [Obtainium](https://github.com/ImranR98/Obtainium) finds it there and updates the phone.
+
 Android only updates an app if the new version is signed with the same key. It is the key of the Moonlight app, so that both apps
-can trust each other later, and it's kept in that app's private repository. **It must never get into this one, which is public.**
-
-```
-export KEYBOARD_KEYSTORE=<path to the key> KEYBOARD_KEYSTORE_PASSWORD=<its password> KEYBOARD_KEY_ALIAS=<its name>
-./gradlew :app:assembleRelease
-```
-
-Then attach `app/build/outputs/apk/release/app-release.apk` to a GitHub release. [Obtainium](https://github.com/ImranR98/Obtainium)
-finds it there and updates the phone. Raise `build` in `app/build.gradle` for every release.
+can trust each other later. **It must never get into this repository, which is public.** The job takes it from two secrets of the
+repository: `KEYBOARD_KEYSTORE`, the key file as base64, and `KEYBOARD_KEYSTORE_PASSWORD`, its password.
 
 ## License
 

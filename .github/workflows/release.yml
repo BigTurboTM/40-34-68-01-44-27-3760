@@ -1,0 +1,91 @@
+# Publishes the app when a change with a new version number reaches main.
+#
+# The signing key is a secret of this repository. It must not reach code that others wrote, so:
+# - this never runs for a pull request
+# - the key is only in the job "publish", which runs nothing from the build, neither Gradle nor its plugins
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: release
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: ./gradlew test :app:assembleRelease --console=plain
+      - id: version
+        run: echo "version=$(jq -er '.elements[0].versionName' app/build/outputs/apk/release/output-metadata.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - id: published
+        name: Look whether this version is already published
+        run: |
+          tags=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
+          if grep -qxF "v$VERSION" <<< "$tags"; then
+            echo "::notice::$VERSION is already published. Raise build in app/build.gradle to publish a new version."
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.already != 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: unsigned
+      - if: steps.published.outputs.already != 'true'
+        name: Sign
+        env:
+          KEYSTORE: ${{ secrets.KEYBOARD_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD }}
+          # The certificate of the key. A version signed with another key would not install over the last one.
+          CERTIFICATE: bdf9d05f70bce2d6a6577486f2b3ee0d77efa5aa278a1862108fbf316bf3a116
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The secrets KEYBOARD_KEYSTORE and KEYBOARD_KEYSTORE_PASSWORD are not both set. See the README."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/keystore"
+          trap 'rm -f "$key"' EXIT
+          base64 --decode --ignore-garbage <<< "$KEYSTORE" > "$key"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          apk="shanshan-keyboard-$VERSION.apk"
+          "$apksigner" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD --out "$apk" app-release-unsigned.apk
+          if ! "$apksigner" verify --print-certs "$apk" | grep -q "SHA-256 digest: $CERTIFICATE"; then
+            echo "::error::KEYBOARD_KEYSTORE holds another key than the versions before."
+            exit 1
+          fi
+      - if: steps.published.outputs.already != 'true'
+        name: Publish
+        run: >
+          gh release create "v$VERSION" "shanshan-keyboard-$VERSION.apk"
+          --target "$GITHUB_SHA" --title "Shanshan Keyboard $VERSION" --generate-notes
