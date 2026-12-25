@@ -55,7 +55,7 @@ export KEYBOARD_KEYSTORE=<path to the key> KEYBOARD_KEYSTORE_PASSWORD=<its passw
 ```
 
 Then attach `app/build/outputs/apk/release/app-release.apk` to a GitHub release. [Obtainium](https://github.com/ImranR98/Obtainium)
-finds it there and updates the phone. The version number is the number of commits, so make releases from `main`.
+finds it there and updates the phone. Raise `build` in `app/build.gradle` for every release.
 
 ## License
 

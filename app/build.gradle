@@ -6,10 +6,8 @@ plugins {
 // repository, because the repository is public. See "Making a release" in the README.
 def releaseKey = System.getenv('KEYBOARD_KEYSTORE')
 
-// A newer version always has more commits
-def commits = providers.exec {
-    commandLine 'git', 'rev-list', '--count', 'HEAD'
-}.standardOutput.asText.get().trim().toInteger()
+// Raise this for every release: Android refuses to update to a lower number
+def build = 3
 
 android {
     namespace 'com.shanshan.keyboard.app'
@@ -19,8 +17,8 @@ android {
         applicationId 'com.shanshan.keyboard'
         minSdk 33
         targetSdk 36
-        versionCode commits
-        versionName "0.1.${commits}"
+        versionCode build
+        versionName "0.1.${build}"
     }
 
     signingConfigs {
