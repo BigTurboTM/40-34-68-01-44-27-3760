@@ -3,7 +3,7 @@
     <string name="app_name">Shanshan Keyboard</string>
 
     <string name="setup_turn_on">1. Turn it on</string>
-    <string name="setup_turn_on_why">Android warns that a keyboard can see what you type. This one has no access to the internet and saves nothing you type.</string>
+    <string name="setup_turn_on_why">Android warns that a keyboard can see what you type. This one has no access to the internet. It learns the words you use, but not from passwords, and they stay on this phone.</string>
     <string name="setup_choose">2. Choose it</string>
     <string name="setup_choose_why">Keep your other keyboard turned on. Android needs it until you unlock the phone after a restart.</string>
     <string name="setup_done">It\'s your keyboard now.</string>
@@ -15,6 +15,13 @@
     <string name="setup_try_password">Password</string>
     <string name="setting_vibrate">Vibrate on key press</string>
     <string name="setting_swipe">Swipe down on a key for its symbol</string>
+    <string name="setting_learn">Learn the words I use</string>
+    <string name="setting_learn_why">New words count after three uses. Nothing is learned from passwords or private browser tabs, and it all stays on this phone.</string>
+    <string name="forget">Forget learned words</string>
+    <string name="forget_ask">Forget every word it has learned from you? This can\'t be undone.</string>
+    <string name="forget_yes">Forget</string>
+    <string name="forget_done">Forgotten</string>
+    <string name="undo">Undo %s</string>
 
     <string name="setting_lift">Keyboard height (room under the space bar)</string>
 

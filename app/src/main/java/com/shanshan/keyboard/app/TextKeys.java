@@ -23,7 +23,7 @@ import java.util.Map;
  * turns it off. Two quick taps keep it on until the next one. At the start of a sentence it is on by itself, where the app
  * wants that.
  */
-final class TextKeys implements KeyReceiver {
+final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     private enum Shift {
         OFF,
         /** On by itself, for one letter. */
@@ -43,6 +43,7 @@ final class TextKeys implements KeyReceiver {
             "Home", KeyEvent.KEYCODE_MOVE_HOME, "End", KeyEvent.KEYCODE_MOVE_END);
 
     private final InputMethodService service;
+    private final FieldWords words;
     private final Runnable onChange;
     private EditorInfo field = new EditorInfo();
 
@@ -54,8 +55,10 @@ final class TextKeys implements KeyReceiver {
     private boolean switched;
 
     /** @param onChange called when the keys have to be drawn again */
-    TextKeys(InputMethodService service, Runnable onChange) {
+    TextKeys(InputMethodService service, FieldWords words, Runnable onChange) {
         this.service = service;
+        this.words = words;
+        words.setCapitals(this);
         this.onChange = onChange;
     }
 
@@ -69,6 +72,7 @@ final class TextKeys implements KeyReceiver {
             shiftRefused = false;
         }
         updateShift();
+        words.start(field, same);
     }
 
     void cursorMoved() {
@@ -88,6 +92,7 @@ final class TextKeys implements KeyReceiver {
         Shift now = capital ? Shift.AUTOMATIC : Shift.OFF;
         if (now != shift) {
             shift = now;
+            words.capitalsChanged();
             onChange.run();
         }
     }
@@ -106,6 +111,7 @@ final class TextKeys implements KeyReceiver {
             shiftRefused = true;
         }
         shiftTapped = now;
+        words.capitalsChanged();
     }
 
     private void releaseShift() {
@@ -114,6 +120,21 @@ final class TextKeys implements KeyReceiver {
             shift = Shift.OFF;
             updateShift();
         }
+    }
+
+    @Override
+    public boolean isLocked() {
+        return shift == Shift.LOCKED;
+    }
+
+    @Override
+    public void used() {
+        usedWhileHeld = true;
+        shiftRefused = false;
+        if (shift != Shift.LOCKED && !shiftHeld) {
+            shift = Shift.OFF;
+        }
+        updateShift();
     }
 
     @Override
@@ -181,14 +202,18 @@ final class TextKeys implements KeyReceiver {
         shiftRefused = false;
         if (typed != null) {
             if (field.inputType != InputType.TYPE_NULL || !sendAsKeys(text, typed)) {
+                words.beforeTyping(typed);
                 text.commitText(typed, 1);
+                words.typed(typed);
             }
         } else if (key == Key.BACKSPACE) {
             deleteBefore(text);
         } else if (key == Key.ENTER && action() != null) {
+            words.leave(true);
             text.performEditorAction(field.actionId != 0 && field.actionLabel != null ? field.actionId
                     : field.imeOptions & EditorInfo.IME_MASK_ACTION);
         } else {
+            words.leave(key == Key.ENTER);
             service.sendDownUpKeyEvents(CODES.get(key.name));
         }
 
@@ -221,13 +246,16 @@ final class TextKeys implements KeyReceiver {
         CharSequence before = field.inputType == InputType.TYPE_NULL ? null : text.getTextBeforeCursor(LONGEST_CHARACTER, 0);
         if (TextUtils.isEmpty(before) || !TextUtils.isEmpty(text.getSelectedText(0))) {
             // The app knows what to do, also with its own things such as the tags of email addresses
+            words.leave(false);
             service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             return;
         }
         BreakIterator characters = BreakIterator.getCharacterInstance();
         characters.setText(before.toString());
         int end = characters.last();
-        text.deleteSurroundingText(end - characters.previous(), 0);
+        int count = end - characters.previous();
+        text.deleteSurroundingText(count, 0);
+        words.deleted(count);
     }
 
     // Labels
