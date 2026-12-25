@@ -56,6 +56,20 @@
             style="@style/Setting"
             android:text="@string/setting_swipe" />
 
+        <Switch
+            android:id="@+id/learn"
+            style="@style/Setting"
+            android:text="@string/setting_learn" />
+
+        <TextView
+            style="@style/Why"
+            android:text="@string/setting_learn_why" />
+
+        <Button
+            android:id="@+id/forget"
+            style="@style/Step"
+            android:text="@string/forget" />
+
         <TextView
             style="@style/Heading"
             android:text="@string/setup_try" />

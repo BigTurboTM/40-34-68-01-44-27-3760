@@ -1,0 +1,362 @@
+package com.shanshan.keyboard.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import android.content.Context;
+import android.inputmethodservice.InputMethodService;
+import android.os.Looper;
+import android.text.InputType;
+import android.text.Selection;
+import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.shanshan.keyboard.Key;
+import com.shanshan.keyboard.Suggestions.Suggestion;
+import com.shanshan.keyboard.words.TypingMemory;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/** Types with the keyboard into a text field, with the words that the app comes with. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class FieldWordsTest {
+    private static final int MESSAGE = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+    private static final int LOWER = InputType.TYPE_CLASS_TEXT;
+
+    private final Context context = ApplicationProvider.getApplicationContext();
+    private final InputMethodService service = mock(InputMethodService.class);
+    private final TypingMemory memory = TypingMemory.get(context);
+    private Field field;
+    private FieldWords words;
+    private TextKeys keys;
+    private int fields;
+
+    @Before
+    public void create() {
+        field = new Field(context);
+        when(service.getCurrentInputConnection()).thenAnswer(call -> field);
+        when(service.getString(anyInt())).thenAnswer(call -> context.getString(call.getArgument(0)));
+        when(service.getString(anyInt(), any())).thenAnswer(call -> context.getString(call.getArgument(0), (Object) call.getArgument(1)));
+        doAnswer(call -> {
+            if ((int) call.getArgument(0) == KeyEvent.KEYCODE_ENTER) {
+                field.commitText("\n", 1);
+            }
+            return null;
+        }).when(service).sendDownUpKeyEvents(anyInt());
+        words = new FieldWords(service, memory, Runnable::run, () -> { });
+        keys = new TextKeys(service, words, () -> { });
+        start(MESSAGE, 0);
+    }
+
+    @After
+    public void forget() throws InterruptedException {
+        memory.setLearning(true);
+        words.finish();
+        memory.forget();
+        // It is forgotten on another thread, and the next test has the same memory
+        for (int i = 0; i < 100 && !memory.predict(null, "zorb", false, 3).words.isEmpty(); i++) {
+            Thread.sleep(20);
+        }
+        Thread.sleep(50);
+    }
+
+    private void start(int inputType, int options) {
+        EditorInfo info = new EditorInfo();
+        info.fieldId = ++fields;
+        info.inputType = inputType;
+        info.imeOptions = options;
+        keys.start(info);
+        settle();
+    }
+
+    private void settle() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
+        keys.cursorMoved();
+        words.changed();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
+    }
+
+    private void press(String name) {
+        keys.press(Key.get(name));
+        keys.release(Key.get(name));
+        settle();
+    }
+
+    private void type(String text) {
+        for (char c : text.toCharArray()) {
+            String key = c == ' ' ? "Space" : c == '\n' ? "Enter" : String.valueOf(Character.toLowerCase(c));
+            if (Character.isUpperCase(c) && !keys.isShiftActive()) {
+                press("Shift");
+            }
+            press(key);
+        }
+    }
+
+    private void cursorTo(int place) {
+        Selection.setSelection(field.text, place);
+        settle();
+    }
+
+    private void shows(String text) {
+        assertEquals(text, field.text.toString());
+    }
+
+    private List<String> bar() {
+        List<String> labels = new ArrayList<>();
+        for (Suggestion suggestion : words.all()) {
+            labels.add(suggestion.label);
+        }
+        return labels;
+    }
+
+    private Suggestion find(String label) {
+        for (Suggestion suggestion : words.all()) {
+            if (suggestion.label.equals(label)) {
+                return suggestion;
+            }
+        }
+        throw new AssertionError(label + " is not in " + bar());
+    }
+
+    private void choose(String label) {
+        words.choose(find(label));
+        settle();
+    }
+
+    @Test
+    public void suggestsTheWordAndTheNextOne() {
+        assertEquals(3, bar().size());
+        type("happy birt");
+        assertEquals("birthday", bar().get(0));
+        assertEquals("birthday", words.sure().label);
+        choose("birthday");
+        shows("Happy birthday ");
+        type("to");
+        shows("Happy birthday to");
+    }
+
+    @Test
+    public void suggestionsHaveACapitalWhereLettersDo() {
+        assertTrue(bar().toString(), Character.isUpperCase(bar().get(0).charAt(0)));
+        type("thank ");
+        assertTrue(bar().contains("you"));
+        press("Shift");
+        assertTrue(bar().contains("You"));
+        choose("You");
+        assertFalse("it was for this word", keys.isShiftActive());
+        shows("Thank You ");
+    }
+
+    @Test
+    public void punctuationTakesTheSpaceOfAChosenWord() {
+        type("thank ");
+        choose("you");
+        type(".");
+        shows("Thank you.");
+        type(" no ,");
+        shows("Thank you. No ,");
+    }
+
+    @Test
+    public void typosAreOnlyFixedWhenChosen() {
+        type("Open teh door");
+        shows("Open teh door");
+        assertEquals("teh \u2192 the", bar().get(0));
+        choose("teh \u2192 the");
+        shows("Open the door");
+        assertEquals("Undo the", bar().get(0));
+        choose("Undo the");
+        shows("Open teh door");
+    }
+
+    @Test
+    public void anOlderWordIsFixedInItsPlace() {
+        type("Teh door is open and nobody is at home ");
+        cursorTo(field.text.length());
+        choose("Teh \u2192 The");
+        shows("The door is open and nobody is at home ");
+        type("n");
+        shows("The door is open and nobody is at home n");
+    }
+
+    @Test
+    public void aDismissedFixDoesNotComeBack() {
+        type("Open teh ");
+        words.dismiss(find("teh \u2192 the"));
+        settle();
+        assertFalse(bar().toString().contains("\u2192"));
+        type("teh ");
+        assertFalse(bar().toString().contains("\u2192"));
+    }
+
+    @Test
+    public void apostrophesAndICorrectThemselvesAndCanBeUndone() {
+        type("well i dont ");
+        shows("Well I don't ");
+        assertEquals("Undo don't", bar().get(0));
+        type("know ");
+        choose("Undo don't");
+        shows("Well I dont know ");
+        type("so ");
+        shows("Well I dont know so ");
+    }
+
+    @Test
+    public void whoeverTypesItAgainMeansIt() {
+        type("dont ");
+        shows("Don't ");
+        for (int i = 0; i < 6; i++) {
+            press("Bksp");
+        }
+        type("Dont ");
+        shows("Dont ");
+    }
+
+    @Test
+    public void textThatWasThereIsLeftAlone() {
+        field.commitText("dont fix teh old ", 1);
+        settle();
+        assertFalse(bar().toString(), bar().toString().contains("\u2192"));
+        type("words ");
+        shows("dont fix teh old words ");
+        assertFalse(bar().toString(), bar().toString().contains("\u2192"));
+    }
+
+    @Test
+    public void nothingInTheMiddleOfAWord() {
+        type("Hello");
+        cursorTo(3);
+        assertEquals(0, bar().size());
+        cursorTo(5);
+        Selection.setSelection(field.text, 0, 5);
+        settle();
+        assertEquals(0, bar().size());
+    }
+
+    @Test
+    public void aWordBeforeASpaceGetsNoSecondOne() {
+        type("Thank  very");
+        cursorTo(6);
+        type("yo");
+        choose("you");
+        shows("Thank you very");
+    }
+
+    private void send(String text) {
+        type(text);
+        field.text.clear();
+        settle();
+    }
+
+    private boolean knows(String word) {
+        return !memory.predict(null, word.substring(0, word.length() - 1), false, 3).words.isEmpty();
+    }
+
+    @Test
+    public void wordsAreLearnedAfterThreeUses() {
+        send("ask Zorblax");
+        send("ask Zorblax");
+        assertFalse(knows("zorblax"));
+        send("ask Zorblax");
+        assertTrue(knows("zorblax"));
+        type("ask zor");
+        assertEquals("Zorblax", bar().get(0));
+    }
+
+    @Test
+    public void enterFinishesAWord() {
+        type("ask zorblax\nask zorblax\nask zorblax\n");
+        assertTrue(knows("zorblax"));
+    }
+
+    @Test
+    public void aWordCountsOnceEvenIfTheKeyboardGoesAway() {
+        type("ask zorblax now ");
+        for (int i = 0; i < 4; i++) {
+            words.finish();
+            words.changed();
+            settle();
+        }
+        assertFalse(knows("zorblax"));
+    }
+
+    @Test
+    public void nothingIsLearnedWhereItMustNot() {
+        for (int i = 0; i < 4; i++) {
+            start(MESSAGE, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            send("ask zorblax");
+            for (int type : new int[] {InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                    InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS}) {
+                start(LOWER | type, 0);
+                type("ask zorblax dont ");
+                assertEquals(0, bar().size());
+                assertNull(words.sure());
+                shows("ask zorblax dont ");
+                field.text.clear();
+            }
+        }
+        start(MESSAGE, 0);
+        memory.setLearning(false);
+        for (int i = 0; i < 4; i++) {
+            send("ask zorblax");
+        }
+        assertFalse(knows("zorblax"));
+        // What someone pasted wasn't typed
+        memory.setLearning(true);
+        for (int i = 0; i < 4; i++) {
+            field.commitText("ask zorblax now ", 1);
+            settle();
+            send("yes ");
+        }
+        assertFalse(knows("zorblax"));
+    }
+
+    @Test
+    public void aFieldThatSaysNothingGetsNoSuggestions() {
+        field = new Field(context) {
+            @Override
+            public android.view.inputmethod.SurroundingText getSurroundingText(int before, int after, int flags) {
+                return null;
+            }
+        };
+        start(MESSAGE, 0);
+        type("dont teh ");
+        shows("Dont teh ");
+        assertEquals(0, bar().size());
+    }
+
+    @Test
+    public void longTextsKeepWorking() {
+        StringBuilder expected = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            type("nobody was at home ");
+            expected.append("nobody was at home ");
+        }
+        type("teh ");
+        choose("teh \u2192 the");
+        shows("N" + expected.substring(1) + "the ");
+        assertNotNull(words.all());
+    }
+}

@@ -4,8 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 final class Settings {
-    /** Whether they are on, which both are at first. */
-    static final String VIBRATE = "vibrate", SWIPE = "swipe_for_symbols";
+    /** Whether they are on, which all are at first. */
+    static final String VIBRATE = "vibrate", SWIPE = "swipe_for_symbols", LEARN = "learn";
 
     private Settings() {
     }

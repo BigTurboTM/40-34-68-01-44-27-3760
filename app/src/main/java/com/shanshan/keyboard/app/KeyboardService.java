@@ -17,17 +17,26 @@ import android.view.inputmethod.EditorInfo;
 import com.shanshan.keyboard.KeyboardView;
 import com.shanshan.keyboard.Pages;
 import com.shanshan.keyboard.Tint;
+import com.shanshan.keyboard.words.TypingMemory;
 
 /** What Android sees as the keyboard. */
 public final class KeyboardService extends InputMethodService {
     private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> showLight();
+    private TypingMemory memory;
+    private FieldWords words;
     private TextKeys keys;
     private KeyboardView view;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        keys = new TextKeys(this, () -> {
+        memory = TypingMemory.get(this);
+        words = new FieldWords(this, memory, TypingMemory.newWorker(), () -> {
+            if (view != null && words.areWanted()) {
+                view.showSuggestions();
+            }
+        });
+        keys = new TextKeys(this, words, () -> {
             if (view != null) {
                 view.invalidate();
             }
@@ -37,6 +46,7 @@ public final class KeyboardService extends InputMethodService {
 
     @Override
     public void onDestroy() {
+        words.finish();
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
         super.onDestroy();
     }
@@ -98,6 +108,8 @@ public final class KeyboardService extends InputMethodService {
             // An app can restart the field with every letter, and the page has to stay then
             view.setPages(pagesFor(field, shouldOfferSwitchingToNextInputMethod()));
         }
+        memory.setLearning(settings.getBoolean(Settings.LEARN, true));
+        view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
         keys.start(field);
     }
 
@@ -124,6 +136,8 @@ public final class KeyboardService extends InputMethodService {
     @Override
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
+        words.finish();
+        memory.saveNow();
         super.onFinishInputView(finishing);
     }
 
@@ -131,6 +145,9 @@ public final class KeyboardService extends InputMethodService {
     public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int composingStart, int composingEnd) {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, composingStart, composingEnd);
         keys.cursorMoved();
+        if (isInputViewShown()) {
+            words.changed();
+        }
     }
 
     /** The app stays visible, also when the phone is turned. */

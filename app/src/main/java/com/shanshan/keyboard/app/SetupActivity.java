@@ -1,6 +1,7 @@
 package com.shanshan.keyboard.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Insets;
@@ -12,6 +13,9 @@ import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CompoundButton;
 import android.widget.Switch;
+import android.widget.Toast;
+
+import com.shanshan.keyboard.words.TypingMemory;
 
 /** Helps to turn the keyboard on, and has its settings and a place to try it. */
 public final class SetupActivity extends Activity {
@@ -32,6 +36,15 @@ public final class SetupActivity extends Activity {
                 getSystemService(InputMethodManager.class).showInputMethodPicker());
         connect(R.id.vibrate, Settings.VIBRATE);
         connect(R.id.swipe, Settings.SWIPE);
+        connect(R.id.learn, Settings.LEARN);
+        findViewById(R.id.forget).setOnClickListener(view -> new AlertDialog.Builder(this)
+                .setMessage(R.string.forget_ask)
+                .setPositiveButton(R.string.forget_yes, (dialog, button) -> {
+                    TypingMemory.get(this).forget();
+                    Toast.makeText(this, R.string.forget_done, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show());
     }
 
     private void connect(int id, String setting) {

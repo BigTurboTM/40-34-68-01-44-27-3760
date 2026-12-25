@@ -13,18 +13,14 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.inputmethodservice.InputMethodService;
 import android.os.SystemClock;
-import android.text.Editable;
 import android.text.InputType;
-import android.text.Selection;
-import android.text.TextUtils;
 import android.view.KeyEvent;
-import android.view.View;
-import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.test.core.app.ApplicationProvider;
 
 import com.shanshan.keyboard.Key;
+import com.shanshan.keyboard.words.TypingMemory;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -32,49 +28,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class TextKeysTest {
     private static final int SENTENCES = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
-
-    /** A text field that keeps its text. */
-    private static final class Field extends BaseInputConnection {
-        final Editable text = Editable.Factory.getInstance().newEditable("");
-        final List<Integer> actions = new ArrayList<>();
-        final List<Integer> codes = new ArrayList<>();
-
-        Field(Context context) {
-            super(new View(context), true);
-            Selection.setSelection(text, 0);
-        }
-
-        @Override
-        public Editable getEditable() {
-            return text;
-        }
-
-        @Override
-        public int getCursorCapsMode(int reqModes) {
-            return TextUtils.getCapsMode(text, Selection.getSelectionStart(text), reqModes);
-        }
-
-        @Override
-        public boolean performEditorAction(int action) {
-            actions.add(action);
-            return true;
-        }
-
-        @Override
-        public boolean sendKeyEvent(KeyEvent event) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                codes.add(event.getKeyCode());
-            }
-            return true;
-        }
-    }
 
     private final Context context = ApplicationProvider.getApplicationContext();
     private final InputMethodService service = mock(InputMethodService.class);
@@ -86,7 +45,7 @@ public class TextKeysTest {
         field = new Field(context);
         when(service.getCurrentInputConnection()).thenReturn(field);
         when(service.getString(anyInt())).thenAnswer(call -> context.getString(call.getArgument(0)));
-        keys = new TextKeys(service, () -> { });
+        keys = new TextKeys(service, new FieldWords(service, TypingMemory.get(context), task -> { }, () -> { }), () -> { });
     }
 
     private void start(int inputType, int options) {
