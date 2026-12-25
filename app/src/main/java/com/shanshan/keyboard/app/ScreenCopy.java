@@ -7,8 +7,8 @@ import java.util.Arrays;
 
 /** Shrinks a copy of the screen to the few pixels that light the keyboard. */
 final class ScreenCopy {
-    /** Apps can forbid recording, and passwords always do. Then the copy is black. */
-    private static final int BLACK = 2;
+    /** Apps can forbid recording, and passwords always do. Then the copy is black, but for the status bar in the first rows. */
+    private static final int BLACK = 2, STATUS_BAR = 4;
 
     private ScreenCopy() {
     }
@@ -43,7 +43,7 @@ final class ScreenCopy {
             for (int x = 0; x < KeyboardView.PICTURE_WIDTH; x++) {
                 int count = Math.max(1, counts[x]);
                 int red = sums[3 * x] / count, green = sums[3 * x + 1] / count, blue = sums[3 * x + 2] / count;
-                brightest = Math.max(brightest, Math.max(red, Math.max(green, blue)));
+                brightest = y < STATUS_BAR ? 0 : Math.max(brightest, Math.max(red, Math.max(green, blue)));
                 small[y * KeyboardView.PICTURE_WIDTH + x] = 0xFF000000 | red << 16 | green << 8 | blue;
             }
         }

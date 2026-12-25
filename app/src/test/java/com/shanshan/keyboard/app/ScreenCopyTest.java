@@ -45,6 +45,11 @@ public class ScreenCopyTest {
 
     @Test
     public void whatMayNotBeSeenIsNoPicture() {
-        assertNull(ScreenCopy.shrink(ByteBuffer.allocateDirect(STRIDE * HEIGHT), STRIDE, WIDTH, HEIGHT));
+        ByteBuffer black = ByteBuffer.allocateDirect(STRIDE * HEIGHT);
+        // The clock
+        for (int i = 0; i < 20 * STRIDE; i++) {
+            black.put(i, (byte) 255);
+        }
+        assertNull(ScreenCopy.shrink(black, STRIDE, WIDTH, HEIGHT));
     }
 }
