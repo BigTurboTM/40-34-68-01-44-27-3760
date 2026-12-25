@@ -46,6 +46,8 @@ public final class KeyboardView extends View {
      * a millimeter or two while they tap. A word by mistake costs more than a symbol.
      */
     private static final float SWIPE_SHARE = .42f, WORD_SWIPE_SHARE = .55f;
+    /** A finger that moved this share of the key's height up or down doesn't rest anymore. */
+    private static final float LEFT_SHARE = .2f;
     /** The first part of the way does nothing yet. */
     private static final float SWIPE_START = .25f;
     /** A swipe that was far enough stays one until it is back here, because fingers slip a little as they lift. */
@@ -87,8 +89,10 @@ public final class KeyboardView extends View {
         float swipe;
         /** The swipe is far enough. */
         boolean enough;
-        /** How far down the finger is from where it landed, as a share of the key's height. */
+        /** How far down the finger is from where it landed, as a share of the key's height, on a key that can be swiped. */
         float way;
+        /** The finger doesn't rest, so it doesn't hold the key. It may be about to leave the app. */
+        boolean left;
         /** What the receiver got, or null. */
         Key typed;
         /** Holds the letter or repeats the key. */
@@ -658,7 +662,7 @@ public final class KeyboardView extends View {
         if (finger.word != null || symbolOf(key) != null || isInLastRow(key)) {
             finger.waiting = true;
             finger.later = () -> {
-                if (finger.swipe == 0) {
+                if (finger.swipe == 0 && !finger.left) {
                     type(finger, key, REPEAT_DELAY_MS - HOLD_MS);
                 }
             };
@@ -729,11 +733,12 @@ public final class KeyboardView extends View {
     }
 
     private void follow(Finger finger, float x, float y) {
-        if (!finger.waiting || finger.word == null && symbolOf(finger.key) == null) {
+        RectF bounds = boundsOf(finger.key);
+        if (!finger.waiting || bounds == null) {
             return;
         }
-        RectF bounds = boundsOf(finger.key);
-        if (bounds == null) {
+        finger.left = Math.abs(y - finger.startY) > LEFT_SHARE * bounds.height();
+        if (finger.word == null && symbolOf(finger.key) == null) {
             return;
         }
         finger.way = (y - finger.startY) / bounds.height();

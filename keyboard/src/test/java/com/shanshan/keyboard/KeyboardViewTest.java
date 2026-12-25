@@ -313,6 +313,9 @@ public class KeyboardViewTest {
         for (String name : new String[] {"Space", ".", "Enter"}) {
             RectF key = place(name);
             touch(MotionEvent.ACTION_DOWN, key.centerX(), view.getHeight() - 1);
+            touch(MotionEvent.ACTION_MOVE, key.centerX(), key.centerY());
+            // Slowly, so that it takes longer than holding a key
+            wait(300);
             touch(MotionEvent.ACTION_MOVE, key.centerX(), key.top - 100);
             touch(MotionEvent.ACTION_CANCEL, key.centerX(), key.top - 200);
         }

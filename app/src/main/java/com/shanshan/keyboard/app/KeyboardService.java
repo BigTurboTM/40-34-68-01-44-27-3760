@@ -11,6 +11,7 @@ import android.text.InputType;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 
 import com.shanshan.keyboard.KeyboardView;
@@ -49,13 +50,23 @@ public final class KeyboardService extends InputMethodService {
         window.setNavigationBarContrastEnforced(false);
 
         view = new KeyboardView(this, keys);
+        leaveRoom(getSystemService(WindowManager.class).getCurrentWindowMetrics().getWindowInsets());
         view.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
-            v.setPadding(edges.left, 0, edges.right, edges.bottom);
+            leaveRoom(insets);
             return insets;
         });
         showLight();
         return view;
+    }
+
+    /** For the system's buttons and the camera. */
+    private void leaveRoom(WindowInsets insets) {
+        android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
+        if (edges.left != view.getPaddingLeft() || edges.right != view.getPaddingRight() || edges.bottom != view.getPaddingBottom()) {
+            view.setPadding(edges.left, 0, edges.right, edges.bottom);
+            // The window can be in the middle of a layout, which would keep the old height and squeeze the keys
+            view.post(view::requestLayout);
+        }
     }
 
     private void showLight() {

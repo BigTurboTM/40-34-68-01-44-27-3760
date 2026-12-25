@@ -63,7 +63,8 @@ If the system wants a key that changes to another keyboard, it comes after the f
 - Touches in the lowest quarter of the bar are for the letters below it.
 - A key without a swipe is typed when the finger lands. The others wait until the finger lifts.
 - **The next finger ends the wait.** When it lands, the letter under the one before is typed first. This keeps the order of fast typing.
-- A finger that rests for 200 ms without starting a swipe types the letter and holds it. When Shift is let go, a letter that is
+- A finger that rests for 200 ms types the letter and holds it. It doesn't rest if it is more than 20 % of the key's height above or
+  below where it landed. When Shift is let go, a letter that is
   still waiting is typed first, as a capital.
 - **The lowest row always waits**, because a swipe up from the screen's edge, to leave the app, starts there. If the system takes the
   touch away, nothing is typed.
