@@ -3,7 +3,7 @@ plugins {
 }
 
 // Raise this for every release: Android refuses to update to a lower number
-def build = 4
+def build = 6
 
 android {
     namespace 'com.shanshan.keyboard.app'
@@ -14,7 +14,7 @@ android {
         minSdk 33
         targetSdk 36
         versionCode build
-        versionName "0.1.${build}"
+        versionName "0.2.${build}"
     }
 
     buildTypes {

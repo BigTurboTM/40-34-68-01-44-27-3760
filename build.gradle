@@ -2,3 +2,11 @@ plugins {
     id 'com.android.application' version '8.13.0' apply false
     id 'com.android.library' version '8.13.0' apply false
 }
+
+subprojects {
+    tasks.withType(Test).configureEach {
+        // Robolectric loads Android while the tests run, and Maven Central often refuses that. This is Google's copy of it.
+        systemProperty 'robolectric.dependency.repo.id', 'central-mirror'
+        systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+    }
+}

@@ -6,8 +6,8 @@ import android.content.SharedPreferences;
 import com.shanshan.keyboard.KeyboardView;
 
 final class Settings {
-    /** Whether they are on, which both are at first. */
-    static final String VIBRATE = "vibrate", SWIPE = "swipe_for_symbols";
+    /** Whether they are on, which all are at first. */
+    static final String VIBRATE = "vibrate", SWIPE = "swipe_for_symbols", LEARN = "learn";
     /** Off at first, because it lets the app see the screen. */
     static final String SCREEN_LIGHT = "screen_light";
 

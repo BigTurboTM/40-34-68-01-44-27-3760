@@ -9,7 +9,7 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 - **Nothing delays typing.** Everything reacts to a touch in the next picture, and only takes its time to settle.
 - **Motion is smooth or absent.** What moves is drawn at the screen's full rate, 120 Hz where there is that. Anything slower looks
   as if the keyboard performs badly and uses up the battery. When nothing moves, nothing is drawn.
-- **Typed text is private.** It is never logged, saved or sent.
+- **Typed text is private.** It is never logged, saved or sent. What is saved is how often words are used, see Learning.
 
 ## Places
 
@@ -153,8 +153,51 @@ touch feedback turned off.
 
 ## Suggestions
 
-The code can show them, but nothing suggests words yet.
-
 - The bar has three places of the same size, which never move.
 - A tap takes a word. A swipe away, farther than the bar is high, dismisses it.
 - A word that is probably right is also on the space bar, with a small arrow above it. A swipe up takes it.
+- The bar isn't there in fields for passwords, email and web addresses, numbers, phone numbers and dates, and not where the app
+  says that it wants no suggestions.
+
+**What it shows**, from left to right:
+
+1. The way back from the last fix, such as "Undo don't".
+2. Fixes, such as "teh → the": one while a word is being typed, and otherwise up to two, together with the way back. All of them
+   for the last word, and only the best one for older words, up to 400 characters back.
+3. Words. Before the first letter it's the next word, and then those that go on like this. If no word does, it's what may have been
+   meant.
+
+**Taking a word** puts it in place of the letters so far, with a space, unless there is one after the cursor. Then `. , ! ? ; : )`
+take the place of that space.
+
+**Capitals.** The next word has one if the next letter would. A word that was begun with two or more capitals goes on in them, and
+so do all words with caps lock. Names are written the way the user writes them.
+
+**A word is sure** if it has at least 60 % of the chances of all words with this start, and saves two letters or more.
+
+**Nothing is suggested** if something is selected, or if the cursor is in front of a letter or digit.
+
+## Fixes
+
+- A typo is only fixed when its fix is tapped. A dismissed fix doesn't come back in this field, and the word counts as right from
+  then on.
+- Two things are fixed by themselves as soon as the word is over: a missing apostrophe (dont), and an "i" that stands alone.
+  Not if more than 20 characters were typed after the word.
+- The way back stays until the next word is finished. After an apostrophe it stays for three more. For "I" it is in the last
+  place, and only before a word is begun, because it would always be in the way.
+- Whoever deletes such a fix and types the word again means it, so it stays.
+- Only words that were typed since the cursor came to this place are fixed. What was there before is left alone.
+- Words are made of the letters a to z and apostrophes. Anything with other characters in it, such as an address, isn't a word.
+
+## Learning
+
+- A word is learned once the text around it is over: after Enter, when the cursor goes elsewhere, when the message is gone, or when
+  the keyboard goes away. Until then it can still be corrected.
+- A word that isn't in the dictionary counts after three uses, and words in a row after two. Until then there is only a short
+  fingerprint of them, which many other words share.
+- A fix that was taken back twice makes the word a known one.
+- After 200,000 words all counts are halved, so that old habits fade.
+- Nothing is learned in fields without the bar, where the app asks not to learn, as private browser tabs do, or from text that was
+  pasted or was there before.
+- Learned words stay on the device. They are in no backup, and typed text and learned words never get into a log.
+- There is a switch that stops learning, and a button that forgets everything.

@@ -2,11 +2,22 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
-## Next version
+## 0.2.6
 
 - **Rainy street.** The ground reflects street lights in the colors of the app's icon, instead of one large glow from the wallpaper.
 - **Light from the screen.** A switch, off at first: the ground reflects what is above the keyboard. The light glides between
   pictures at the screen's full rate, where Moonlight's moved in steps.
+
+## 0.2
+
+- **Words.** The bar above the letters suggests the word that is being typed or the next one, and offers fixes for typos. The
+  word logic is Moonlight's and lives in `keyboard/src/main/java/com/shanshan/keyboard/words`, with its files in
+  `keyboard/src/main/assets`. The guesses of a language model on a PC are left out.
+- **The text field decides, not a memory of the keys.** Guesses use everything in front of the cursor, also what was there before.
+  Fixes and learning are only about what was typed since the cursor came there, and only if the field has it.
+- **Fixes appear at once.** There is no wait for a PC, and an older word is changed without moving the cursor there.
+- **Suggestions follow Shift.** They have a capital where the next letter has one, and are all capitals with caps lock.
+- **Learning** counts the last word when the message is sent and the field is empty after that. Text that was pasted isn't learned.
 
 ## 0.1.4
 

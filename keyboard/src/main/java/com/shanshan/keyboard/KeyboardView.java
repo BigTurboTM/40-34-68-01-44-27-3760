@@ -292,6 +292,10 @@ public final class KeyboardView extends View {
 
     /** @param suggestions null for a keyboard without the bar */
     public void setSuggestions(Suggestions suggestions) {
+        if (suggestions == this.suggestions) {
+            return;
+        }
+        touched = null;
         this.suggestions = suggestions;
         requestLayout();
         arrange();
