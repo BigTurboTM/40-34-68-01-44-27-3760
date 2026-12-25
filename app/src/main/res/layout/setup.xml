@@ -67,7 +67,7 @@
 
         <Button
             android:id="@+id/forget"
-            style="@style/Step"
+            style="@style/Quiet"
             android:text="@string/forget" />
 
         <TextView

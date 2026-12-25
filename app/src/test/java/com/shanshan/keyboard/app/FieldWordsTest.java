@@ -18,6 +18,7 @@ import android.text.InputType;
 import android.text.Selection;
 import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.SurroundingText;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -337,7 +338,7 @@ public class FieldWordsTest {
     public void aFieldThatSaysNothingGetsNoSuggestions() {
         field = new Field(context) {
             @Override
-            public android.view.inputmethod.SurroundingText getSurroundingText(int before, int after, int flags) {
+            public SurroundingText getSurroundingText(int before, int after, int flags) {
                 return null;
             }
         };
@@ -358,5 +359,43 @@ public class FieldWordsTest {
         choose("teh \u2192 the");
         shows("N" + expected.substring(1) + "the ");
         assertNotNull(words.all());
+    }
+
+    /** Browsers answer from another process, sometimes a moment late. */
+    @Test
+    public void aFieldThatIsLateLosesNothing() {
+        String[] late = {null};
+        field = new Field(context) {
+            @Override
+            public SurroundingText getSurroundingText(int before, int after, int flags) {
+                if (late[0] != null) {
+                    String text = late[0];
+                    late[0] = null;
+                    return new SurroundingText(text, text.length(), text.length(), -1);
+                }
+                return super.getSurroundingText(before, after, flags);
+            }
+        };
+        start(MESSAGE, 0);
+        type("open teh ");
+        late[0] = "Open teh";
+        type("d");
+        assertEquals("teh \u2192 the", bar().get(0));
+    }
+
+    @Test
+    public void anOlderWordIsFixedWhereTheFieldDoesNotKnowItsPlace() {
+        field = new Field(context) {
+            @Override
+            public SurroundingText getSurroundingText(int before, int after, int flags) {
+                SurroundingText text = super.getSurroundingText(before, after, flags);
+                return new SurroundingText(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), -1);
+            }
+        };
+        start(MESSAGE, 0);
+        type("Teh door is open and nobody is at home ");
+        choose("Teh \u2192 The");
+        shows("The door is open and nobody is at home ");
+        assertTrue(bar().contains("Undo The"));
     }
 }
