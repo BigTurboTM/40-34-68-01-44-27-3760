@@ -358,8 +358,8 @@ public class KeyboardViewTest {
         for (String name : new String[] {"Space", ".", "Enter", "123"}) {
             RectF key = place(name);
             touch(MotionEvent.ACTION_DOWN, key.centerX(), view.getHeight() - 1);
-            touch(MotionEvent.ACTION_MOVE, key.centerX(), view.getHeight() - 20);
-            touch(MotionEvent.ACTION_CANCEL, key.centerX(), view.getHeight() - 30);
+            touch(MotionEvent.ACTION_MOVE, key.centerX(), view.getHeight() - 30);
+            touch(MotionEvent.ACTION_CANCEL, key.centerX(), view.getHeight() - 50);
             // Also if the system leaves the finger to the keyboard
             tapBelow(name, 2);
         }
@@ -378,17 +378,28 @@ public class KeyboardViewTest {
         typed(" ");
     }
 
+    /** Whatever the system takes at the lower edge. */
     @Test
     public void thumbsReachTheLastRow() {
-        assertEquals(11, (view.getHeight() - place("Space").bottom) / PIXELS_PER_MM, .1);
-        view.setPadding(0, 0, 0, 63);
-        layOut();
-        assertEquals("the same with the system's line", 11, (view.getHeight() - place("Space").bottom) / PIXELS_PER_MM, .1);
         float height = place("g").height();
-        view.setRoomBelow(26);
+        for (int system : new int[] {0, 63, 126}) {
+            view.setPadding(0, 0, 0, system);
+            layOut();
+            assertEquals(6.9, (view.getHeight() - system - place("Space").bottom) / PIXELS_PER_MM, .1);
+        }
+        view.setLift(20);
         layOut();
-        assertEquals(26 * 10.8, view.getHeight() - place("Space").bottom, 1);
+        assertEquals(20 * 10.8, view.getHeight() - 126 - place("Space").bottom, 1);
         assertEquals(height, place("g").height(), 1);
+    }
+
+    @Test
+    public void aStillFingerThatTheSystemTakesAwayWasATap() {
+        for (float y : new float[] {view.getHeight() - 1, place("Space").centerY()}) {
+            touch(MotionEvent.ACTION_DOWN, place("Space").centerX(), y);
+            touch(MotionEvent.ACTION_CANCEL, place("Space").centerX(), y - 8);
+        }
+        typed(" ", " ");
     }
 
     @Test

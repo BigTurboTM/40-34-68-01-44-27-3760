@@ -33,13 +33,13 @@ public final class SetupActivity extends Activity {
                 getSystemService(InputMethodManager.class).showInputMethodPicker());
         connect(R.id.vibrate, Settings.VIBRATE);
         connect(R.id.swipe, Settings.SWIPE);
-        SeekBar room = findViewById(R.id.room);
-        room.setProgress(Settings.room(this));
-        room.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        SeekBar lift = findViewById(R.id.lift);
+        lift.setProgress(Settings.lift(this));
+        lift.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int units, boolean byUser) {
                 if (byUser) {
-                    Settings.of(SetupActivity.this).edit().putInt(Settings.ROOM, units).apply();
+                    Settings.of(SetupActivity.this).edit().putInt(Settings.LIFT, units).apply();
                 }
             }
 

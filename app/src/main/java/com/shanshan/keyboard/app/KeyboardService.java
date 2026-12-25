@@ -25,8 +25,8 @@ public final class KeyboardService extends InputMethodService {
     private KeyboardView view;
     /** So that the keyboard moves with the slider in the settings. Android only keeps a weak reference to it. */
     private final SharedPreferences.OnSharedPreferenceChangeListener onSetting = (settings, name) -> {
-        if (Settings.ROOM.equals(name) && view != null) {
-            view.setRoomBelow(Settings.room(this));
+        if (Settings.LIFT.equals(name) && view != null) {
+            view.setLift(Settings.lift(this));
         }
     };
 
@@ -58,7 +58,7 @@ public final class KeyboardService extends InputMethodService {
         window.setNavigationBarContrastEnforced(false);
 
         view = new KeyboardView(this, keys);
-        view.setRoomBelow(Settings.room(this));
+        view.setLift(Settings.lift(this));
         leaveRoom(getSystemService(WindowManager.class).getCurrentWindowMetrics().getWindowInsets());
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             leaveRoom(insets);

@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,9 +33,12 @@ public final class KeyboardView extends View {
     /** The height of the bar with suggestions, next to a row of letters. */
     private static final float BAR_HEIGHT = .75f;
     private static final float MARGIN = 1.8f, GAP = 1;
-    /** From the last row to the edge of the screen. Thumbs reach the space bar there without losing the grip on the phone. */
-    public static final float ROOM_BELOW = 16;
-    /** Only screens that are at least this much taller than wide have that room. */
+    /**
+     * From the last row to where the system's strip or its swipe up begins. Thumbs reach the space bar there without losing the
+     * grip on the phone.
+     */
+    public static final float LIFT = 10;
+    /** Only screens that are at least this much taller than wide have that lift. */
     private static final float TALL = 1.5f;
     /** How much of the screen the keys take at most, for screens that are wider than tall. */
     private static final float MAX_SCREEN_SHARE = .5f;
@@ -145,8 +149,10 @@ public final class KeyboardView extends View {
     /** The keys that were there before the last change between letters and symbols, and stayed. */
     private final Set<Key> stayed = new HashSet<>();
     private final KeyTap keyTap;
+    /** The system doesn't take less than this for a swipe. */
+    private final int touchSlop;
     private boolean vibrate = true, swipeForSymbols = true;
-    private float roomBelow = ROOM_BELOW;
+    private float lift = LIFT;
 
     /** Null if there are none. */
     private Suggestions suggestions;
@@ -175,6 +181,7 @@ public final class KeyboardView extends View {
         super(context);
         this.receiver = receiver;
         keyTap = new KeyTap(context);
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(getResources().getFont(R.font.inter_medium));
         line.setStyle(Paint.Style.STROKE);
@@ -196,13 +203,10 @@ public final class KeyboardView extends View {
         this.vibrate = vibrate;
     }
 
-    /**
-     * How far the last row is from the lower edge of a tall screen, in units. It never gets into the padding, which is for the
-     * system.
-     */
-    public void setRoomBelow(float units) {
-        if (units != roomBelow) {
-            roomBelow = units;
+    /** How far the last row is above the padding on a tall screen, in units. The padding is for the system. */
+    public void setLift(float units) {
+        if (units != lift) {
+            lift = units;
             requestLayout();
             arrange();
         }
@@ -303,9 +307,8 @@ public final class KeyboardView extends View {
 
     /** From the last row to the lower edge, in pixels. */
     private float roomBelow(int width) {
-        float least = getPaddingBottom() + MARGIN * unit(width);
         boolean isTall = getResources().getDisplayMetrics().heightPixels >= TALL * width;
-        return isTall ? Math.max(least, roomBelow * unit(width)) : least;
+        return getPaddingBottom() + (isTall ? Math.max(MARGIN, lift) : MARGIN) * unit(width);
     }
 
     @Override
@@ -654,11 +657,26 @@ public final class KeyboardView extends View {
                 fingerUp(event.getPointerId(index), event.getX(index), event.getY(index));
                 break;
             case MotionEvent.ACTION_CANCEL:
+                typeStill(event);
                 releaseAll();
                 break;
         }
         invalidate();
         return true;
+    }
+
+    /**
+     * The system took the touches away. It does that for a swipe to leave the app, which has moved by then. A finger in the last
+     * row that hasn't moved was a tap.
+     */
+    private void typeStill(MotionEvent event) {
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            Finger finger = fingers.get(event.getPointerId(i));
+            if (finger != null && finger.waiting && isInLastRow(finger.key)
+                    && Math.hypot(event.getX(i) - finger.startX, event.getY(i) - finger.startY) < touchSlop) {
+                typeWaiting(finger);
+            }
+        }
     }
 
     private void fingerDown(int id, float x, float y) {

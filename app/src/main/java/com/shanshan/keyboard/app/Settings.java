@@ -9,14 +9,14 @@ final class Settings {
     /** Whether they are on, which both are at first. */
     static final String VIBRATE = "vibrate", SWIPE = "swipe_for_symbols";
 
-    /** The room below the last row, in units. */
-    static final String ROOM = "room_below";
+    /** How much higher the keys are than they have to be, in units. */
+    static final String LIFT = "lift";
 
     private Settings() {
     }
 
-    static int room(Context context) {
-        return of(context).getInt(ROOM, Math.round(KeyboardView.ROOM_BELOW));
+    static int lift(Context context) {
+        return of(context).getInt(LIFT, Math.round(KeyboardView.LIFT));
     }
 
     static SharedPreferences of(Context context) {

@@ -17,7 +17,7 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 |---|---|
 | Margin around the keys | 1.8 |
 | Gap between keys | 1 |
-| From the last row to the lower edge of the screen | 16, which is 11 mm on a phone |
+| From the last row down to what the system needs | 10, which is 6.9 mm on a phone |
 | Height of a row | 13.36 |
 | Height of the bar with suggestions | 0.75 of a row |
 | Corners of a key | 2.1 |
@@ -25,8 +25,8 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 The rows take half of the screen's height at most, and get lower to fit.
 
 **The room under the last row** lets thumbs reach the space bar without losing the grip on the phone, and keeps the keys away from
-the swipe up that leaves the app. It has a setting, from 4 to 32 units. It is always at least the margin more than what the system
-needs for its buttons and that swipe. Screens less than 1.5 times as tall as wide only have that least room.
+the swipe up that leaves the app. It is on top of what the system needs for its buttons and for that swipe, and has a setting, from
+2 to 26 units. Screens less than 1.5 times as tall as wide only have the margin there.
 
 A row is as wide as the screen. The numbers after the colons are how wide a key is next to the others, 1 if there is none. `_` is a gap.
 
@@ -75,7 +75,8 @@ If the system wants a key that changes to another keyboard, it comes after the f
   swipes to leave the app and fingers that hold the phone. So it types when the finger lifts or the next one lands, if that is within
   400 ms. It never holds a key, never types a symbol or a word by swiping, and the device ticks as it types, not as the finger lands.
 - **A swipe up from the last row or from below it types nothing**, from 42 % of the key's height on, unless it takes the word on Space.
-  So keys in the last row always wait. If the system takes a touch away, nothing is typed either.
+  So keys in the last row always wait. If the system takes a touch away, nothing is typed
+  either, unless the finger was still: less than 8 dp from where it landed. That was a tap.
 - Swipes from the left and right edge are for the keys, not for the system's way back.
 - Held keys repeat after 400 ms, every 40 ms: Backspace, Del, Space, the arrows and the like. Letters and symbols don't, except in
   terminals and games. Enter doesn't when it sends or searches.

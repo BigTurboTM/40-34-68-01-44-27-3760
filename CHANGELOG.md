@@ -4,8 +4,7 @@ What changed in how the keyboard behaves, for projects that keep their own copy.
 
 ## 0.1.4
 
-- **The keys are higher.** The last row is 16 units from the lower edge of the screen, instead of 1.8 above the system's line. It has
-  a setting.
+- **The keys are higher.** The last row is 10 units above what the system needs at the lower edge, instead of 1.8. It has a setting.
 - **Low taps type.** Touches under the last row are for its nearest key, and the keys are away from where the system takes touches for
   the swipe up that leaves the app. That swipe, and a finger that rests there to hold the phone, still type nothing.
 

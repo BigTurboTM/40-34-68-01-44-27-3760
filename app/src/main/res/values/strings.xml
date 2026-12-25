@@ -16,7 +16,7 @@
     <string name="setting_vibrate">Vibrate on key press</string>
     <string name="setting_swipe">Swipe down on a key for its symbol</string>
 
-    <string name="setting_room">Keyboard height (room under the space bar)</string>
+    <string name="setting_lift">Keyboard height (room under the space bar)</string>
 
     <string name="enter_go">Go</string>
     <string name="enter_search">Search</string>
