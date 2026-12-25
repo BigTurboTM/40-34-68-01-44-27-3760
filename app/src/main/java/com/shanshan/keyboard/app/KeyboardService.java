@@ -137,7 +137,6 @@ public final class KeyboardService extends InputMethodService {
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
         words.finish();
-        memory.saveNow();
         super.onFinishInputView(finishing);
     }
 

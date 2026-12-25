@@ -197,6 +197,8 @@ final class FieldWords implements Suggestions {
     /** Nothing more is typed for now. */
     void finish() {
         learnTyped(false);
+        // After what was learned just now
+        worker.execute(memory::saveNow);
         handler.removeCallbacks(look);
         handler.removeCallbacks(lookAgain);
         left = true;
