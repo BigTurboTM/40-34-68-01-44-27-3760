@@ -1,0 +1,18 @@
+# Changelog
+
+What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
+
+## 0.1
+
+The starting point is the keyboard of shanshan-moonlight, branch `claude/project-thread-rsj0o1` at `655d481`. New since then:
+
+- **Size.** A row of letters is 13.36 units high, 9.2 mm on a Galaxy Z Flip 7. There is no row with Esc, Tab, Win and arrows.
+- **Leaving the app types nothing.** Every key in the lowest row waits until the finger lifts, because a swipe up from the
+  screen's edge starts there. If the system takes the touch away, nothing is typed.
+- **Caps lock.** Two quick taps on Shift.
+- **Shift only changes letters.** A comma at the start of a sentence stays a comma.
+- **Letters don't repeat** when a finger rests on them, except in terminals and games.
+- **No keys for a PC:** Ctrl, Alt, Win, Esc, PgUp, PgDn and the F keys are gone. € and £ are new on the symbol page.
+- **Pages for numbers, phone numbers and dates**, with large digits.
+- **Still light.** The light on the keys doesn't move. Moonlight's reflection followed the picture at about 30 times a second,
+  which looked as if the app was slow. What moves has to move with every picture of the screen, or stay still.

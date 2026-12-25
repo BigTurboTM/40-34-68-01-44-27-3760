@@ -1,0 +1,141 @@
+package com.shanshan.keyboard.app;
+
+import android.app.WallpaperColors;
+import android.app.WallpaperManager;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.inputmethodservice.InputMethodService;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+
+import com.shanshan.keyboard.KeyboardView;
+import com.shanshan.keyboard.Pages;
+import com.shanshan.keyboard.Tint;
+
+/** What Android sees as the keyboard. */
+public final class KeyboardService extends InputMethodService {
+    private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> showLight();
+    private TextKeys keys;
+    private KeyboardView view;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        keys = new TextKeys(this, () -> {
+            if (view != null) {
+                view.invalidate();
+            }
+        });
+        WallpaperManager.getInstance(this).addOnColorsChangedListener(onWallpaper, new Handler(Looper.getMainLooper()));
+    }
+
+    @Override
+    public void onDestroy() {
+        WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
+        super.onDestroy();
+    }
+
+    @Override
+    public View onCreateInputView() {
+        // The glass goes on under the system's buttons
+        Window window = getWindow().getWindow();
+        window.setDecorFitsSystemWindows(false);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        window.setNavigationBarContrastEnforced(false);
+
+        view = new KeyboardView(this, keys);
+        leaveRoom(getSystemService(WindowManager.class).getCurrentWindowMetrics().getWindowInsets());
+        view.setOnApplyWindowInsetsListener((v, insets) -> {
+            leaveRoom(insets);
+            return insets;
+        });
+        showLight();
+        return view;
+    }
+
+    /** For the system's buttons and the camera. */
+    private void leaveRoom(WindowInsets insets) {
+        android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
+        if (edges.left != view.getPaddingLeft() || edges.right != view.getPaddingRight() || edges.bottom != view.getPaddingBottom()) {
+            view.setPadding(edges.left, 0, edges.right, edges.bottom);
+            // The window can be in the middle of a layout, which would keep the old height and squeeze the keys
+            view.post(view::requestLayout);
+        }
+    }
+
+    private void showLight() {
+        if (view == null) {
+            return;
+        }
+        WallpaperColors colors = WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
+        if (colors == null) {
+            view.setTint(Tint.NONE);
+            return;
+        }
+        int main = colors.getPrimaryColor().toArgb();
+        view.setTint(new Tint(main, colors.getSecondaryColor() == null ? main : colors.getSecondaryColor().toArgb()));
+    }
+
+    @Override
+    public void onStartInput(EditorInfo field, boolean restarting) {
+        super.onStartInput(field, restarting);
+        keys.start(field);
+    }
+
+    @Override
+    public void onStartInputView(EditorInfo field, boolean restarting) {
+        super.onStartInputView(field, restarting);
+        SharedPreferences settings = Settings.of(this);
+        view.setVibrate(settings.getBoolean(Settings.VIBRATE, true));
+        view.setSwipeForSymbols(settings.getBoolean(Settings.SWIPE, true));
+        if (!restarting) {
+            // An app can restart the field with every letter, and the page has to stay then
+            view.setPages(pagesFor(field, shouldOfferSwitchingToNextInputMethod()));
+        }
+        keys.start(field);
+    }
+
+    static Pages pagesFor(EditorInfo field, boolean canSwitch) {
+        int variation = field.inputType & InputType.TYPE_MASK_VARIATION;
+        switch (field.inputType & InputType.TYPE_MASK_CLASS) {
+            case InputType.TYPE_CLASS_NUMBER:
+                return Pages.number(canSwitch);
+            case InputType.TYPE_CLASS_PHONE:
+                return Pages.phone(canSwitch);
+            case InputType.TYPE_CLASS_DATETIME:
+                return Pages.date(canSwitch);
+            case InputType.TYPE_CLASS_TEXT:
+                if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                        || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) {
+                    return Pages.email(canSwitch);
+                }
+                return variation == InputType.TYPE_TEXT_VARIATION_URI ? Pages.address(canSwitch) : Pages.text(canSwitch);
+            default:
+                return Pages.text(canSwitch);
+        }
+    }
+
+    @Override
+    public void onFinishInputView(boolean finishing) {
+        view.releaseAll();
+        super.onFinishInputView(finishing);
+    }
+
+    @Override
+    public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int composingStart, int composingEnd) {
+        super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, composingStart, composingEnd);
+        keys.cursorMoved();
+    }
+
+    /** The app stays visible, also when the phone is turned. */
+    @Override
+    public boolean onEvaluateFullscreenMode() {
+        return false;
+    }
+}

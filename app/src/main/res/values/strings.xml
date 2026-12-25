@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shanshan Keyboard</string>
+
+    <string name="setup_turn_on">1. Turn it on</string>
+    <string name="setup_turn_on_why">Android warns that a keyboard can see what you type. This one has no access to the internet and saves nothing you type.</string>
+    <string name="setup_choose">2. Choose it</string>
+    <string name="setup_choose_why">Keep your other keyboard turned on. Android needs it until you unlock the phone after a restart.</string>
+    <string name="setup_done">It\'s your keyboard now.</string>
+    <string name="setup_try">Try it</string>
+    <string name="setup_try_message">Message</string>
+    <string name="setup_try_search">Search</string>
+    <string name="setup_try_email">Email address</string>
+    <string name="setup_try_number">Number</string>
+    <string name="setup_try_password">Password</string>
+    <string name="setting_vibrate">Vibrate on key press</string>
+    <string name="setting_swipe">Swipe down on a key for its symbol</string>
+
+    <string name="enter_go">Go</string>
+    <string name="enter_search">Search</string>
+    <string name="enter_send">Send</string>
+    <string name="enter_next">Next</string>
+    <string name="enter_done">Done</string>
+    <string name="enter_previous">Back</string>
+    <string name="shift_locked">CAPS</string>
+</resources>

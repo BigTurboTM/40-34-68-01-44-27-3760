@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Raise this for every release: Android refuses to update to a lower number
+def build = 3
+
+android {
+    namespace 'com.shanshan.keyboard.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.shanshan.keyboard'
+        minSdk 33
+        targetSdk 36
+        versionCode build
+        versionName "0.1.${build}"
+    }
+
+    buildTypes {
+        debug {
+            // So that it can be installed next to the released one
+            applicationIdSuffix '.debug'
+        }
+        // Signed by .github/workflows/release.yml
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+}
+
+dependencies {
+    implementation project(':keyboard')
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'androidx.test:core:1.7.0'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    testImplementation 'org.mockito:mockito-core:5.19.0'
+}

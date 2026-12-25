@@ -1,0 +1,414 @@
+package com.shanshan.keyboard;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.RectF;
+import android.os.Looper;
+import android.view.MotionEvent;
+import android.view.View;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/** The Galaxy Z Flip 7, which has 15.64 pixels in a millimeter. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, qualifiers = "w411dp-h960dp-420dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class KeyboardViewTest {
+    private static final int WIDTH = 1080;
+    private static final float PIXELS_PER_MM = 15.64f;
+
+    private final List<String> log = new ArrayList<>();
+    private boolean shift;
+    private final KeyReceiver receiver = new KeyReceiver() {
+        @Override
+        public void press(Key key) {
+            log.add(key.text(shift) == null ? key.name : key.text(shift));
+            if (key == Key.SHIFT) {
+                shift = true;
+            }
+        }
+
+        @Override
+        public void repeat(Key key) {
+            log.add("repeat " + key);
+        }
+
+        @Override
+        public void release(Key key) {
+            if (key == Key.SHIFT) {
+                shift = false;
+            }
+        }
+
+        @Override
+        public void releaseAll() {
+        }
+
+        @Override
+        public boolean isShiftActive() {
+            return shift;
+        }
+
+        @Override
+        public boolean isActive(Key key) {
+            return key == Key.SHIFT && shift;
+        }
+    };
+
+    private static final class Words implements Suggestions {
+        final List<Suggestion> all = new ArrayList<>();
+        Suggestion sure, chosen, dismissed;
+
+        Words(String... labels) {
+            for (String label : labels) {
+                all.add(new Suggestion(label));
+            }
+        }
+
+        @Override
+        public List<Suggestion> all() {
+            return all;
+        }
+
+        @Override
+        public Suggestion sure() {
+            return sure;
+        }
+
+        @Override
+        public void choose(Suggestion suggestion) {
+            chosen = suggestion;
+        }
+
+        @Override
+        public void dismiss(Suggestion suggestion) {
+            dismissed = suggestion;
+        }
+    }
+
+    private KeyboardView view;
+
+    @Before
+    public void create() {
+        view = new KeyboardView(ApplicationProvider.getApplicationContext(), receiver);
+        layOut();
+    }
+
+    private void layOut() {
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        view.layout(0, 0, WIDTH, view.getMeasuredHeight());
+    }
+
+    private void touch(int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    private RectF place(String key) {
+        RectF bounds = view.boundsOf(Key.get(key));
+        assertNotNull(key + " is missing", bounds);
+        return bounds;
+    }
+
+    private void tap(String key) {
+        swipe(key, 0, 0);
+    }
+
+    /** @param x and y are shares of the key's height */
+    private void swipe(String key, float x, float y) {
+        RectF bounds = new RectF(place(key));
+        float toX = bounds.centerX() + x * bounds.height(), toY = bounds.centerY() + y * bounds.height();
+        touch(MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY());
+        touch(MotionEvent.ACTION_MOVE, toX, toY);
+        touch(MotionEvent.ACTION_UP, toX, toY);
+    }
+
+    /** The finger with this number goes down or up, with all of them on these keys. */
+    private void touches(int action, int id, float down, String... keys) {
+        MotionEvent.PointerProperties[] fingers = new MotionEvent.PointerProperties[keys.length];
+        MotionEvent.PointerCoords[] places = new MotionEvent.PointerCoords[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            fingers[i] = new MotionEvent.PointerProperties();
+            fingers[i].id = i;
+            places[i] = new MotionEvent.PointerCoords();
+            places[i].x = place(keys[i]).centerX();
+            places[i].y = place(keys[i]).centerY() + (i == 0 ? down * place(keys[i]).height() : 0);
+        }
+        MotionEvent event = MotionEvent.obtain(0, 0, action | id << MotionEvent.ACTION_POINTER_INDEX_SHIFT, keys.length,
+                fingers, places, 0, 0, 1, 1, 0, 0, 0, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    private static void wait(int ms) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS);
+    }
+
+    private void typed(String... keys) {
+        assertEquals(Arrays.asList(keys), log);
+        log.clear();
+    }
+
+    @Test
+    public void lettersAreComfortablyTall() {
+        assertEquals(9.2, place("g").height() / PIXELS_PER_MM, .05);
+        view.setSuggestions(new Words());
+        layOut();
+        assertEquals("with the bar, too", 9.2, place("g").height() / PIXELS_PER_MM, .05);
+    }
+
+    @Test
+    public void keysAreInsideAndApart() {
+        for (Pages pages : new Pages[] {Pages.text(true), Pages.text(false), Pages.email(true), Pages.number(false),
+                Pages.phone(false), Pages.date(true)}) {
+            view.setPages(pages);
+            layOut();
+            for (List<List<Pages.Cell>> page : Arrays.asList(pages.first, pages.letters, pages.symbols)) {
+                List<RectF> places = new ArrayList<>();
+                for (List<Pages.Cell> row : page) {
+                    for (Pages.Cell cell : row) {
+                        if (cell.key != null && view.boundsOf(cell.key) != null) {
+                            places.add(view.boundsOf(cell.key));
+                        }
+                    }
+                }
+                for (RectF one : places) {
+                    assertTrue(one.left > 0 && one.top > 0 && one.right < WIDTH && one.bottom < view.getHeight());
+                    for (RectF other : places) {
+                        assertFalse(one != other && RectF.intersects(one, other));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void theSystemsButtonsHaveTheirOwnPlace() {
+        float height = place("g").height();
+        view.setPadding(0, 0, 0, 100);
+        layOut();
+        assertEquals(height, place("g").height(), 1);
+        assertTrue(place("Space").bottom < view.getHeight() - 100);
+    }
+
+    @Test
+    public void tapsType() {
+        tap("h");
+        tap("i");
+        tap("Space");
+        tap("Bksp");
+        tap("Enter");
+        typed("h", "i", " ", "Bksp", "Enter");
+    }
+
+    @Test
+    public void aTouchBesideTheShorterRowIsForItsNearestLetter() {
+        touch(MotionEvent.ACTION_DOWN, 1, place("a").centerY());
+        touch(MotionEvent.ACTION_UP, 1, place("a").centerY());
+        typed("a");
+    }
+
+    @Test
+    public void aSwipeDownTypesTheSymbol() {
+        swipe("q", 0, .5f);
+        swipe("a", .3f, .5f);
+        swipe(".", 0, .43f);
+        typed("1", "@", "?");
+    }
+
+    @Test
+    public void aRollingThumbStillTypesTheLetter() {
+        swipe("q", 0, .38f);
+        swipe("w", .6f, .5f);
+        swipe("e", 0, -.5f);
+        typed("q", "w", "e");
+    }
+
+    @Test
+    public void aFinishedSwipeStaysOneWhenTheFingerSlipsBackALittle() {
+        RectF q = place("q");
+        for (float back : new float[] {.3f, .15f}) {
+            touch(MotionEvent.ACTION_DOWN, q.centerX(), q.centerY());
+            touch(MotionEvent.ACTION_MOVE, q.centerX(), q.centerY() + .45f * q.height());
+            touch(MotionEvent.ACTION_MOVE, q.centerX(), q.centerY() + back * q.height());
+            touch(MotionEvent.ACTION_UP, q.centerX(), q.centerY() + back * q.height());
+        }
+        typed("1", "q");
+    }
+
+    @Test
+    public void swipesCanBeTurnedOff() {
+        view.setSwipeForSymbols(false);
+        RectF q = place("q");
+        touch(MotionEvent.ACTION_DOWN, q.centerX(), q.centerY());
+        typed("q");
+        touch(MotionEvent.ACTION_MOVE, q.centerX(), q.bottom);
+        touch(MotionEvent.ACTION_UP, q.centerX(), q.bottom);
+        typed();
+    }
+
+    @Test
+    public void overlappingThumbsKeepTheirOrder() {
+        touches(MotionEvent.ACTION_DOWN, 0, 0, "t");
+        touches(MotionEvent.ACTION_POINTER_DOWN, 1, 0, "t", "h");
+        typed("t");
+        touches(MotionEvent.ACTION_POINTER_UP, 1, 0, "t", "h");
+        touches(MotionEvent.ACTION_UP, 0, 0, "t");
+        typed("h");
+    }
+
+    @Test
+    public void theNextThumbDoesNotMakeASwipeOfARollingOne() {
+        touches(MotionEvent.ACTION_DOWN, 0, 0, "t");
+        touches(MotionEvent.ACTION_MOVE, 0, .3f, "t");
+        touches(MotionEvent.ACTION_POINTER_DOWN, 1, .3f, "t", "h");
+        typed("t");
+    }
+
+    @Test
+    public void shiftAppliesToTheLetterThatLandedWhileItWasHeld() {
+        touches(MotionEvent.ACTION_DOWN, 0, 0, "Shift");
+        touches(MotionEvent.ACTION_POINTER_DOWN, 1, 0, "Shift", "h");
+        touches(MotionEvent.ACTION_POINTER_UP, 0, 0, "Shift", "h");
+        typed("Shift", "H");
+    }
+
+    @Test
+    public void aHeldKeyRepeats() {
+        RectF key = place("Bksp");
+        touch(MotionEvent.ACTION_DOWN, key.centerX(), key.centerY());
+        typed("Bksp");
+        wait(390);
+        typed();
+        wait(60);
+        typed("repeat Bksp", "repeat Bksp");
+        touch(MotionEvent.ACTION_UP, key.centerX(), key.centerY());
+        wait(500);
+        typed();
+    }
+
+    /** The system takes the finger away once it knows that it's a swipe to leave the app. */
+    @Test
+    public void leavingTheAppTypesNothing() {
+        for (String name : new String[] {"Space", ".", "Enter"}) {
+            RectF key = place(name);
+            touch(MotionEvent.ACTION_DOWN, key.centerX(), view.getHeight() - 1);
+            touch(MotionEvent.ACTION_MOVE, key.centerX(), key.centerY());
+            // Slowly, so that it takes longer than holding a key
+            wait(300);
+            touch(MotionEvent.ACTION_MOVE, key.centerX(), key.top - 100);
+            touch(MotionEvent.ACTION_CANCEL, key.centerX(), key.top - 200);
+        }
+        wait(1000);
+        typed();
+    }
+
+    @Test
+    public void thePagesLeadToEachOther() {
+        assertNull(view.boundsOf(Key.get("1")));
+        tap("123");
+        tap("1");
+        swipe("1", 0, .5f);
+        assertNull(view.boundsOf(Key.get("q")));
+        tap("abc");
+        tap("q");
+        typed("1", "!", "q");
+    }
+
+    @Test
+    public void numbersAreTypedAtOnce() {
+        view.setPages(Pages.number(false));
+        layOut();
+        RectF five = place("5");
+        touch(MotionEvent.ACTION_DOWN, five.centerX(), five.centerY());
+        typed("5");
+        touch(MotionEvent.ACTION_UP, five.centerX(), five.bottom);
+        typed();
+        assertTrue(five.width() > 1.9 * WIDTH / 10);
+        tap("abc");
+        tap("q");
+        typed("q");
+    }
+
+    @Test
+    public void theKeyForOtherKeyboardsIsOnlyThereWhenItIsNeeded() {
+        assertNull(view.boundsOf(Key.SWITCH));
+        view.setPages(Pages.text(true));
+        tap("Switch");
+        typed("Switch");
+    }
+
+    @Test
+    public void suggestionsAreChosenOrSwipedAway() {
+        Words words = new Words("the", "they", "them");
+        view.setSuggestions(words);
+        layOut();
+        RectF they = view.boundsOfSuggestion("they");
+        assertTrue(they.bottom < place("q").top);
+        touch(MotionEvent.ACTION_DOWN, they.centerX(), they.top + 5);
+        touch(MotionEvent.ACTION_UP, they.centerX() + 40, they.top + 5);
+        assertEquals("they", words.chosen.label);
+        touch(MotionEvent.ACTION_DOWN, they.centerX(), they.centerY());
+        touch(MotionEvent.ACTION_UP, they.centerX() + 300, they.centerY());
+        assertEquals("they", words.dismissed.label);
+        typed();
+        // Just above the letters is still for them
+        touch(MotionEvent.ACTION_DOWN, place("t").centerX(), they.bottom - 5);
+        touch(MotionEvent.ACTION_UP, place("t").centerX(), they.bottom - 5);
+        typed("t");
+    }
+
+    @Test
+    public void aSwipeUpOnSpaceTakesTheSureWord() {
+        Words words = new Words("keyboard");
+        words.sure = words.all.get(0);
+        view.setSuggestions(words);
+        layOut();
+        swipe("Space", 0, -.5f);
+        typed(" ");
+        assertNull(words.chosen);
+        swipe("Space", 0, -.6f);
+        typed();
+        assertEquals("keyboard", words.chosen.label);
+    }
+
+    @Test
+    public void everyPageDraws() {
+        Words words = new Words("the", "they", "them");
+        words.sure = words.all.get(0);
+        view.setSuggestions(words);
+        for (Pages pages : new Pages[] {Pages.text(true), Pages.number(false), Pages.phone(false), Pages.date(false)}) {
+            view.setPages(pages);
+            layOut();
+            Bitmap picture = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+            view.draw(new Canvas(picture));
+            RectF key = place(pages.first == pages.letters ? "g" : "5");
+            assertTrue("a key is lighter than what is around it",
+                    green(picture, key.left + 25, key.centerY()) > green(picture, key.left - 5, key.centerY()));
+        }
+    }
+
+    private static int green(Bitmap picture, float x, float y) {
+        return picture.getPixel((int) x, (int) y) >> 8 & 0xFF;
+    }
+}
