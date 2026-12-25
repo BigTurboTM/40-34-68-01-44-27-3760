@@ -11,6 +11,7 @@ import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CompoundButton;
+import android.widget.SeekBar;
 import android.widget.Switch;
 
 /** Helps to turn the keyboard on, and has its settings and a place to try it. */
@@ -40,6 +41,24 @@ public final class SetupActivity extends Activity {
                 ScreenLight.start(this);
             } else {
                 ScreenLight.stop(this);
+            }
+        });
+        SeekBar lift = findViewById(R.id.lift);
+        lift.setProgress(Settings.lift(this));
+        lift.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int units, boolean byUser) {
+                if (byUser) {
+                    Settings.of(SetupActivity.this).edit().putInt(Settings.LIFT, units).apply();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
             }
         });
     }

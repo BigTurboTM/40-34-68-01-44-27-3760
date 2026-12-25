@@ -22,6 +22,12 @@ public final class KeyboardService extends InputMethodService {
     private AppColors colors;
     private TextKeys keys;
     private KeyboardView view;
+    /** So that the keyboard moves with the slider in the settings. Android only keeps a weak reference to it. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener onSetting = (settings, name) -> {
+        if (Settings.LIFT.equals(name) && view != null) {
+            view.setLift(Settings.lift(this));
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -37,10 +43,12 @@ public final class KeyboardService extends InputMethodService {
             }
         });
         WallpaperManager.getInstance(this).addOnColorsChangedListener(onWallpaper, new Handler(Looper.getMainLooper()));
+        Settings.of(this).registerOnSharedPreferenceChangeListener(onSetting);
     }
 
     @Override
     public void onDestroy() {
+        Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
         colors.stop();
         super.onDestroy();
@@ -55,6 +63,7 @@ public final class KeyboardService extends InputMethodService {
         window.setNavigationBarContrastEnforced(false);
 
         view = new KeyboardView(this, keys);
+        view.setLift(Settings.lift(this));
         leaveRoom(getSystemService(WindowManager.class).getCurrentWindowMetrics().getWindowInsets());
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             leaveRoom(insets);
@@ -64,11 +73,13 @@ public final class KeyboardService extends InputMethodService {
         return view;
     }
 
-    /** For the system's buttons and the camera. */
+    /** For the system's buttons, the swipe up from the edge that leaves the app, and the camera. */
     private void leaveRoom(WindowInsets insets) {
         android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
-        if (edges.left != view.getPaddingLeft() || edges.right != view.getPaddingRight() || edges.bottom != view.getPaddingBottom()) {
-            view.setPadding(edges.left, 0, edges.right, edges.bottom);
+        // Without the line at the lower edge there is no navigation bar, but the swipe still starts there
+        int bottom = Math.max(edges.bottom, insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom);
+        if (edges.left != view.getPaddingLeft() || edges.right != view.getPaddingRight() || bottom != view.getPaddingBottom()) {
+            view.setPadding(edges.left, 0, edges.right, bottom);
             // The window can be in the middle of a layout, which would keep the old height and squeeze the keys
             view.post(view::requestLayout);
         }
