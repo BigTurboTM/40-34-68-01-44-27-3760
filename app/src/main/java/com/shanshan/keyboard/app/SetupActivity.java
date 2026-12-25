@@ -12,6 +12,7 @@ import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CompoundButton;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.Toast;
 
@@ -45,6 +46,24 @@ public final class SetupActivity extends Activity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
+        SeekBar lift = findViewById(R.id.lift);
+        lift.setProgress(Settings.lift(this));
+        lift.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int units, boolean byUser) {
+                if (byUser) {
+                    Settings.of(SetupActivity.this).edit().putInt(Settings.LIFT, units).apply();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+            }
+        });
     }
 
     private void connect(int id, String setting) {

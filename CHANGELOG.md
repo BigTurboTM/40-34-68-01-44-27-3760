@@ -13,6 +13,12 @@ What changed in how the keyboard behaves, for projects that keep their own copy.
 - **Suggestions follow Shift.** They have a capital where the next letter has one, and are all capitals with caps lock.
 - **Learning** counts the last word when the message is sent and the field is empty after that. Text that was pasted isn't learned.
 
+## 0.1.4
+
+- **The keys are higher.** The last row is 10 units above what the system needs at the lower edge, instead of 1.8. It has a setting.
+- **Low taps type.** Touches under the last row are for its nearest key, and the keys are away from where the system takes touches for
+  the swipe up that leaves the app. That swipe, and a finger that rests there to hold the phone, still type nothing.
+
 ## 0.1
 
 The starting point is the keyboard of shanshan-moonlight, branch `claude/project-thread-rsj0o1` at `655d481`. New since then:

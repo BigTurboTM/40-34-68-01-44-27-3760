@@ -23,6 +23,8 @@
     <string name="forget_done">Forgotten</string>
     <string name="undo">Undo %s</string>
 
+    <string name="setting_lift">Keyboard height (room under the space bar)</string>
+
     <string name="enter_go">Go</string>
     <string name="enter_search">Search</string>
     <string name="enter_send">Send</string>
