@@ -1,6 +1,8 @@
 # Publishes the app when a change with a new version number reaches main.
 #
-# The signing key is a secret of this repository. It must not reach code that others wrote, so:
+# KEYBOARD_KEYSTORE is the signing key's file as base64, and KEYBOARD_KEYSTORE_PASSWORD its password. It is the key of the
+# Moonlight app. Both are secrets of this repository, which is public: never commit the key. It must not reach code that
+# others wrote either, so:
 # - this never runs for a pull request
 # - the key is only in the job "publish", which runs nothing from the build, neither Gradle nor its plugins
 name: Release
@@ -71,7 +73,7 @@ jobs:
           CERTIFICATE: bdf9d05f70bce2d6a6577486f2b3ee0d77efa5aa278a1862108fbf316bf3a116
         run: |
           if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::The secrets KEYBOARD_KEYSTORE and KEYBOARD_KEYSTORE_PASSWORD are not both set. See the README."
+            echo "::error::The secrets KEYBOARD_KEYSTORE and KEYBOARD_KEYSTORE_PASSWORD are not both set."
             exit 1
           fi
           key="$RUNNER_TEMP/keystore"
