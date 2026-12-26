@@ -10,7 +10,7 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 - **Motion is smooth or absent.** What moves is drawn at the screen's full rate, 120 Hz where there is that. Anything slower looks
   as if the keyboard performs badly and uses up the battery. When nothing moves, nothing is drawn.
 - **Typed text is private.** It is never logged, saved or sent. What is saved is how often words are
-  used and where thumbs land, see Learning.
+  used, which spoken words were corrected and where thumbs land, see Learning.
 
 ## Places
 
@@ -207,13 +207,20 @@ so do all words with caps lock. Names are written the way the user writes them.
   missing, the system is asked to download it. The sound is neither kept nor seen by the keyboard.
 - The permission for the microphone is asked for at the first tap.
 - Words are in the field as soon as they are heard, underlined until they are certain.
-- After a pause it goes on. It ends when nothing more is said, or when a key is typed, the cursor goes elsewhere or the keyboard
-  goes away. What was heard so far stays. After the second tap the last words can take up to 3 seconds.
+- It goes on through pauses. It ends after 20 seconds without a word, or when a key is typed, the cursor goes elsewhere or the
+  keyboard goes away. What was heard so far stays. After the second tap the last words can take up to 3 seconds.
 - A space goes in front if the text needs one.
 - **No grammar is added.** Everything is lowercase, names and the start of a sentence too, except the word "I", also in "I'm".
   Apostrophes and commas are the only punctuation. Dashes and dots between words become a space. Marks inside a number (10:30,
   3.5) or an address (example.com) stay.
-- Spoken words aren't fixed or learned.
+- **Recognizers give up often**: at a pause, because they are busy, or because the system stopped them. It starts another one after
+  100 ms, then after twice as long each time, up to 1.6 seconds. What was heard so far stays. After 5 times without a word in
+  between, the bar says that it didn't work, with the system's error number.
+- The recognizer is asked to listen through pauses of 5 seconds itself, because words can get lost when it starts again. After two
+  failures it is asked without that and without hints.
+- Of the recognizer's five guesses the best is taken, unless another one sounds like it, fits at least as well and has a rare word
+  that the user has used.
+- Spoken words aren't fixed like typed ones. They don't count as used words, but corrections are learned, see Learning.
 - While it listens, the microphone is dark on a white pill, 11 by 8 units, and the bar says "Listening" in place of suggestions.
   Nine bars beside that move with the voice, from 1 to 6 units high, at the screen's full rate. In silence they are dots that
   stay still.
@@ -243,5 +250,12 @@ so do all words with caps lock. Names are written the way the user writes them.
 - **Landings** are learned as a word ends, if it is a word, from the touches that typed it. If a fix or a suggestion is taken, the
   touches were for its letters. Touches more than 9 units to the side or 12 up or down of a letter weren't meant for it. Deleted
   letters, symbols and touches below the last row don't count. Only a count and two sums are kept for each letter.
-- Learned words and landings stay on the device. They are in no backup, and typed text and learned words never get into a log.
+- **Corrected speech** is learned when the message is sent, or the field or the keyboard goes away. The last text before that is
+  compared with what was written. Up to three words in a row that became other words count as a correction if both sound alike,
+  judged by their letters, and if the words around them are still there.
+- A correction counts from the second time on. Until then there is only a fingerprint of it. Then the right words are written in
+  place of the wrong ones where they fit between the words around them. That takes little for a rare word, and more between two
+  common ones, such as "there" and "their". Changing it back takes one use away.
+- The recognizer on the device gets the corrected words as hints, but none of the typed ones.
+- Learned words, corrections and landings stay on the device. They are in no backup, and typed text and learned words never get into a log.
 - There is a switch that stops learning, and a button that forgets everything.

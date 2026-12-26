@@ -274,14 +274,7 @@ final class LearnedWords {
 
     /** Notes one more use, and forgets about it once there were enough. */
     private boolean isEnough(String text, int uses) {
-        int mark;
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest((salt + text).getBytes(StandardCharsets.UTF_8));
-            // Short enough that other words have the same one, long enough that they are rarely typed
-            mark = (hash[0] & 0xFF) << 16 | (hash[1] & 0xFF) << 8 | hash[2] & 0xFF;
-        } catch (NoSuchAlgorithmException e) {
-            throw new AssertionError(e);
-        }
+        int mark = fingerprint(salt + text);
         Integer before = seen.remove(mark);
         int count = before == null ? 1 : before + 1;
         if (count >= uses) {
@@ -294,6 +287,16 @@ final class LearnedWords {
             oldest.remove();
         }
         return false;
+    }
+
+    /** Short enough that other words have the same one, long enough that they are rarely typed. */
+    static int fingerprint(String text) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return (hash[0] & 0xFF) << 16 | (hash[1] & 0xFF) << 8 | hash[2] & 0xFF;
+        } catch (NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private boolean isOrdinary(String word) {
