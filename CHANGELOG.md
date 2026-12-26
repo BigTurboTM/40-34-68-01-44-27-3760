@@ -7,6 +7,10 @@ What changed in how the keyboard behaves, for projects that keep their own copy.
 - **No word on the space bar.** Words are taken from the bar above the keys, so the space bar only types a space, and swiping up on it
   types nothing. `Suggestions.sure` and `WordPredictor.Guesses` are gone.
 
+## 0.2.12
+
+- **Spoken text has no grammar added.** Only the word "I" gets a capital, and only apostrophes and commas are written.
+
 ## 0.2.11
 
 - **See-through.** The keyboard is dark frosted glass, and what the app draws behind it shows through. The system does the blur. How
