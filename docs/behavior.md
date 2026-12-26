@@ -130,6 +130,8 @@ The 42 % and 55 % are guesses that haven't been confirmed on a phone.
 - It only changes letters. A symbol doesn't use it up.
 - It turns on by itself where the text field wants a capital, such as at the start of a sentence. Turned off by hand, it stays
   off until something is typed.
+- It is off when typing begins: in a field where nothing has been typed yet, whatever is already in it, and as long as there is no
+  letter or digit in the 100 characters in front of the cursor. Fields that want only capitals are the exception.
 
 ## Other keys
 

@@ -157,21 +157,24 @@ public class FieldWordsTest {
         assertEquals("birthday", bar().get(0));
         assertEquals("birthday", words.sure().label);
         choose("birthday");
-        shows("Happy birthday ");
+        shows("happy birthday ");
         type("to");
-        shows("Happy birthday to");
+        shows("happy birthday to");
     }
 
     @Test
     public void suggestionsHaveACapitalWhereLettersDo() {
-        assertTrue(bar().toString(), Character.isUpperCase(bar().get(0).charAt(0)));
+        // The first one is "I", which always has a capital
+        assertTrue("not where typing begins: " + bar(), Character.isLowerCase(bar().get(1).charAt(0)));
+        type("yes. ");
+        assertTrue(bar().toString(), Character.isUpperCase(bar().get(1).charAt(0)));
         type("thank ");
         assertTrue(bar().contains("you"));
         press("Shift");
         assertTrue(bar().contains("You"));
         choose("You");
         assertFalse("it was for this word", keys.isShiftActive());
-        shows("Thank You ");
+        shows("yes. Thank You ");
     }
 
     @Test
@@ -179,9 +182,9 @@ public class FieldWordsTest {
         type("thank ");
         choose("you");
         type(".");
-        shows("Thank you.");
+        shows("thank you.");
         type(" no ,");
-        shows("Thank you. No ,");
+        shows("thank you. No ,");
     }
 
     @Test
@@ -219,24 +222,24 @@ public class FieldWordsTest {
     @Test
     public void apostrophesAndICorrectThemselvesAndCanBeUndone() {
         type("well i dont ");
-        shows("Well I don't ");
+        shows("well I don't ");
         assertEquals("Undo don't", bar().get(0));
         type("know ");
         choose("Undo don't");
-        shows("Well I dont know ");
+        shows("well I dont know ");
         type("so ");
-        shows("Well I dont know so ");
+        shows("well I dont know so ");
     }
 
     @Test
     public void whoeverTypesItAgainMeansIt() {
         type("dont ");
-        shows("Don't ");
+        shows("don't ");
         for (int i = 0; i < 6; i++) {
             press("Bksp");
         }
-        type("Dont ");
-        shows("Dont ");
+        type("dont ");
+        shows("dont ");
     }
 
     @Test
@@ -348,7 +351,7 @@ public class FieldWordsTest {
         };
         start(MESSAGE, 0);
         type("dont teh ");
-        shows("Dont teh ");
+        shows("dont teh ");
         assertEquals(0, bar().size());
     }
 
@@ -361,7 +364,7 @@ public class FieldWordsTest {
         }
         type("teh ");
         choose("teh \u2192 the");
-        shows("N" + expected.substring(1) + "the ");
+        shows(expected + "the ");
         assertNotNull(words.all());
     }
 
