@@ -2,6 +2,7 @@ package com.shanshan.keyboard.words;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -81,5 +82,24 @@ public class WordPredictorTest {
         assertFalse("saves one letter", predictor.predict(before, "windo", false, 3).isSure);
         assertTrue(predictor.predict(Collections.singletonList("happy"), "birt", false, 3).isSure);
         assertFalse(predictor.predict(null, "xqz", false, 3).isSure);
+    }
+
+    @Test
+    public void nextLettersAddUpToTheWords() {
+        words.learn("see Zorblax now", "see Zorblax now", "see Zorblax now");
+        char[] letters = "abcdefghijklmnopqrstuvwxyz'".toCharArray();
+        for (List<String> before : Arrays.asList(null, START, Arrays.asList("in", "the"), Arrays.asList("see"))) {
+            double sum = 0;
+            for (double chance : predictor.nextLetters(before, "", letters)) {
+                sum += chance;
+            }
+            assertEquals(1, sum, .01);
+        }
+        double[] afterT = predictor.nextLetters(null, "t", new char[] {'h', 'j'});
+        assertTrue(afterT[0] > .3 && afterT[1] < .001);
+        double[] birthday = predictor.nextLetters(Arrays.asList("happy"), "bi", new char[] {'r', 't'});
+        assertTrue(birthday[0] > 20 * birthday[1]);
+        assertTrue(predictor.nextLetters(Arrays.asList("see"), "zo", new char[] {'r'})[0] > .5);
+        assertNull(predictor.nextLetters(null, "xqz", letters));
     }
 }

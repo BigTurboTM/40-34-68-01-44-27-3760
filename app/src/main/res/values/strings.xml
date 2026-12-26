@@ -15,10 +15,10 @@
     <string name="setup_try_password">Password</string>
     <string name="setting_vibrate">Vibrate on key press</string>
     <string name="setting_swipe">Swipe down on a key for its symbol</string>
-    <string name="setting_learn">Learn the words I use</string>
+    <string name="setting_learn">Learn the words I use and where my thumbs land</string>
     <string name="setting_learn_why">New words count after three uses. Nothing is learned from passwords or private browser tabs, and it all stays on this phone.</string>
-    <string name="forget">Forget learned words</string>
-    <string name="forget_ask">Forget every word it has learned from you? This can\'t be undone.</string>
+    <string name="forget">Forget everything learned</string>
+    <string name="forget_ask">Forget your words and where your thumbs land? This can\'t be undone.</string>
     <string name="forget_yes">Forget</string>
     <string name="forget_done">Forgotten</string>
     <string name="speech_preparing">One moment</string>

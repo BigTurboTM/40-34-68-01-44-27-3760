@@ -81,6 +81,33 @@ public final class WordPredictor {
             return (1 - ownWeight) * chance + ownWeight * ownChance;
         }
 
+        /** How likely any word with this start is. All shares are sums, so they can be added up group by group. */
+        double chanceOfStart(String start) {
+            int from = model.placeOf(start), to = model.placeOf(start + '~');
+            double anywhere = model.shareOfPlaces(from, to);
+            double chance = model.shareOfPlaces(afterTwo, from, to, model.shareOfPlaces(afterOne, from, to, anywhere));
+            if (ownWeight == 0) {
+                return chance;
+            }
+            double ownChance = shareOfStart(ownAfterTwo, start,
+                    shareOfStart(ownAfterOne, start, shareOfStart(own, start, anywhere)));
+            return (1 - ownWeight) * chance + ownWeight * ownChance;
+        }
+
+        private double shareOfStart(LearnedWords.Followers group, String start, double otherwise) {
+            if (group == null) {
+                return otherwise;
+            }
+            int count = 0;
+            for (Map.Entry<String, Integer> word : group.counts.entrySet()) {
+                if (word.getKey().startsWith(start)) {
+                    count += word.getValue();
+                }
+            }
+            int different = group.counts.size();
+            return different == 0 ? otherwise : (count + different * otherwise) / (group.total + different);
+        }
+
         private double share(LearnedWords.Followers group, String word, double otherwise) {
             if (group == null) {
                 return otherwise;
@@ -177,6 +204,28 @@ public final class WordPredictor {
             double[] result = new double[words.size()];
             for (int i = 0; i < result.length; i++) {
                 result[i] = Math.log(place.chance(words.get(i), model.find(words.get(i))));
+            }
+            return result;
+        }
+    }
+
+    /**
+     * How likely each of these letters comes next in a word. Quick enough for every touch.
+     *
+     * @param start the letters of the word so far
+     * @return shares of 1, or null if no word starts like this
+     */
+    double[] nextLetters(List<String> before, String start, char[] letters) {
+        String prefix = start.toLowerCase(Locale.ROOT);
+        synchronized (learned) {
+            Place place = new Place(before);
+            double all = place.chanceOfStart(prefix);
+            if (all <= 0) {
+                return null;
+            }
+            double[] result = new double[letters.length];
+            for (int i = 0; i < letters.length; i++) {
+                result[i] = place.chanceOfStart(prefix + letters[i]) / all;
             }
             return result;
         }

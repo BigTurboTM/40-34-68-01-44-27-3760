@@ -9,6 +9,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.SurroundingText;
 
+import com.shanshan.keyboard.Aim;
 import com.shanshan.keyboard.Suggestions;
 import com.shanshan.keyboard.words.Passage;
 import com.shanshan.keyboard.words.Passage.Word;
@@ -36,7 +37,7 @@ import java.util.concurrent.Executor;
  * Guesses are about everything before the cursor. Fixes and learning are only about what was typed here since the cursor
  * came to this place, and only as long as the field still has it.
  */
-final class FieldWords implements Suggestions {
+final class FieldWords implements Suggestions, Aim.Language {
     /** Knows whether letters are capitals now. */
     interface Capitals {
         boolean isShiftActive();
@@ -142,6 +143,10 @@ final class FieldWords implements Suggestions {
     /** The space at the end came with a word that was chosen. */
     private boolean addedSpace;
 
+    /** The touches of the last finished word, if it isn't one that is known. A fix says what they were meant for. */
+    private Aim.Taps unclear;
+    private String unclearWord;
+
     /** @param onChange called when there are other suggestions */
     FieldWords(InputMethodService service, TypingMemory memory, Executor worker, Runnable onChange) {
         this.service = service;
@@ -234,6 +239,9 @@ final class FieldWords implements Suggestions {
         }
         lastKey = SystemClock.uptimeMillis();
         passage = passage.with(passage.length(), text);
+        if (!Passage.isInWord(text.charAt(text.length() - 1))) {
+            finishTaps();
+        }
         if (passage.length() - typedFrom > MOST_TYPED) {
             forgetOlderHalf();
         }
@@ -246,6 +254,9 @@ final class FieldWords implements Suggestions {
             return;
         }
         lastKey = SystemClock.uptimeMillis();
+        if (passage.length() > 0 && Passage.isInWord(passage.text.charAt(passage.length() - 1))) {
+            memory.aim().deleted();
+        }
         shorten(count);
         changed();
     }
@@ -272,6 +283,7 @@ final class FieldWords implements Suggestions {
         }
         if (finished) {
             read(false);
+            finishTaps();
         }
         learnTyped(finished);
         left = true;
@@ -352,6 +364,8 @@ final class FieldWords implements Suggestions {
         made = null;
         if (typed == 0) {
             addedSpace = false;
+            unclear = null;
+            memory.aim().takeWord();
         }
     }
 
@@ -394,6 +408,41 @@ final class FieldWords implements Suggestions {
                 List<String> before = passage.sentenceBefore(word);
                 learn(() -> memory.learn(before, word.text));
             }
+        }
+    }
+
+    /** A word is over. Its touches were right if it is one, and otherwise a fix may tell. */
+    private void finishTaps() {
+        Aim.Taps taps = memory.aim().takeWord();
+        String letters = taps.letters();
+        unclear = null;
+        if (letters.isEmpty()) {
+            return;
+        }
+        List<Word> words = passage.finishedWords();
+        Word last = passage.wordAtCursor();
+        if (last == null || last.text.isEmpty()) {
+            last = words.isEmpty() ? null : words.get(0);
+        }
+        if (last == null || !withoutMarks(last.text).equals(letters)) {
+            return;
+        }
+        if (memory.isKnown(last.text)) {
+            learnTaps(taps, last.text);
+        } else {
+            unclear = taps;
+            unclearWord = last.text;
+        }
+    }
+
+    private static String withoutMarks(String word) {
+        return word.replace("'", "").toLowerCase(Locale.ROOT);
+    }
+
+    private void learnTaps(Aim.Taps taps, String meant) {
+        if (mayLearn && memory.isLearning()) {
+            memory.aim().learn(taps, meant);
+            memory.saveSoon();
         }
     }
 
@@ -660,10 +709,19 @@ final class FieldWords implements Suggestions {
         }
         confirmed = Math.min(confirmed, word.start);
         if (offer.completes) {
+            Aim.Taps taps = memory.aim().takeWord();
+            if (taps.letters().equals(withoutMarks(word.text))) {
+                learnTaps(taps, offer.fix);
+            }
+            unclear = null;
             undo = null;
             addedSpace = !added.isEmpty();
             capitals.used();
         } else {
+            if (unclear != null && unclearWord.equals(word.text) && !isUndo) {
+                learnTaps(unclear, offer.fix);
+            }
+            unclear = null;
             accepted.add(offer.fix);
             Word fixed = new Word(offer.fix, word.start, word.start + offer.fix.length());
             undo = new Offer(fixed, word.text, false, generation, service.getString(R.string.undo, offer.fix));
@@ -688,5 +746,13 @@ final class FieldWords implements Suggestions {
         int moved = cursor + fix.length() - word.text.length();
         field.setSelection(moved, moved);
         return true;
+    }
+
+    // Where the thumbs land
+
+    @Override
+    public double[] chances(char[] letters) {
+        Word typing = !wanted || left || isSelection || isInWord || !memory.isLoaded() ? null : passage.wordAtCursor();
+        return typing == null ? null : memory.nextLetters(passage.sentenceBefore(typing), typing.text, letters);
     }
 }

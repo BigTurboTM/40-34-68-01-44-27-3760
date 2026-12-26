@@ -7,6 +7,13 @@ What changed in how the keyboard behaves, for projects that keep their own copy.
 - **Speech to text.** A microphone at the right end of the bar writes what is said. Android's recognizer on the phone does the
   listening, so the app still has no access to the internet. It asks for the microphone at the first use.
 
+## 0.2.7
+
+- **Taps between two letters** type the likelier one, going by the word so far and by where the thumbs usually land for each letter.
+  The middle of a key is always for that key, and a swipe for a symbol is still for the key under the finger.
+- **Landings are learned** from words that turned out right, under the same rules, switch and button as learned words. The class is
+  `keyboard/src/main/java/com/shanshan/keyboard/Aim.java`.
+
 ## 0.2.6
 
 - **Rainy street.** The ground reflects street lights in the colors of the app's icon, instead of one large glow from the wallpaper.

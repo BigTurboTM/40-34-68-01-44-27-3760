@@ -47,6 +47,7 @@ public final class KeyboardService extends InputMethodService {
                 view.invalidate();
             }
         });
+        memory.aim().setLanguage(words);
         keys = new TextKeys(this, words, dictation::interrupt, () -> {
             if (view != null) {
                 view.invalidate();
@@ -128,6 +129,8 @@ public final class KeyboardService extends InputMethodService {
         view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
         view.setMicrophone(FieldWords.areWantedIn(field) ? dictation : null);
         dictation.setField(field);
+        // Passwords are typed with care, and nothing is known about their letters
+        view.setAim(FieldWords.areWantedIn(field) ? memory.aim() : null);
         keys.start(field);
     }
 
