@@ -28,6 +28,8 @@ public final class KeyboardService extends InputMethodService {
     private FieldWords words;
     private TextKeys keys;
     private Dictation dictation;
+    private Clipboard clipboard;
+    private Bar bar;
     private FieldSpeech speech;
     private KeyboardView view;
     /** So that the keyboard follows the sliders in the settings. Android only keeps a weak reference to it. */
@@ -55,7 +57,19 @@ public final class KeyboardService extends InputMethodService {
             }
         });
         memory.aim().setLanguage(words);
-        keys = new TextKeys(this, words, dictation::interrupt, () -> {
+        clipboard = new Clipboard(this, () -> {
+            dictation.interrupt();
+            words.leave(true);
+        }, () -> {
+            if (view != null) {
+                view.showSuggestions();
+            }
+        }, System::currentTimeMillis);
+        bar = new Bar(words, clipboard);
+        keys = new TextKeys(this, words, () -> {
+            dictation.interrupt();
+            clipboard.typed();
+        }, () -> {
             if (view != null) {
                 view.invalidate();
             }
@@ -75,6 +89,7 @@ public final class KeyboardService extends InputMethodService {
         dictation.interrupt();
         speech.finish();
         words.finish();
+        clipboard.stop();
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
         colors.stop();
@@ -134,9 +149,12 @@ public final class KeyboardService extends InputMethodService {
             speech.finish();
             // An app can restart the field with every letter, and the page has to stay then
             view.setPages(pagesFor(field));
+            clipboard.start(field);
+        } else {
+            clipboard.restart(field);
         }
         memory.setLearning(settings.getBoolean(Settings.LEARN, true));
-        view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
+        view.setSuggestions(FieldWords.areWantedIn(field) ? bar : null);
         view.setMicrophone(FieldWords.areWantedIn(field) ? dictation : null);
         // Passwords are typed with care, and nothing is known about their letters
         view.setAim(FieldWords.areWantedIn(field) ? memory.aim() : null);
