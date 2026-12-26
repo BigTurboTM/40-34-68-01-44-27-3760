@@ -6,6 +6,13 @@
         <item name="android:fontFamily">@font/inter_medium</item>
     </style>
 
+    <!-- Only for Android's own question on top of the app that is being used -->
+    <style name="Question" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <style name="Wide">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

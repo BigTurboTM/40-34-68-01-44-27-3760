@@ -128,6 +128,8 @@ final class FieldWords implements Suggestions {
     private volatile int asked;
     private List<Offer> offers = Collections.emptyList();
     private Offer sure;
+    /** Shown in place of the suggestions, or null. Nothing is suggested or fixed meanwhile. */
+    private String notice;
 
     /** Words to leave the way they are. */
     private final Set<String> accepted = Collections.synchronizedSet(new HashSet<>());
@@ -209,7 +211,7 @@ final class FieldWords implements Suggestions {
     /** The field or its cursor may have changed. */
     void changed() {
         handler.removeCallbacks(look);
-        if (wanted) {
+        if (wanted && notice == null) {
             handler.post(look);
         }
     }
@@ -400,7 +402,7 @@ final class FieldWords implements Suggestions {
     /** Asks the worker about the passage. */
     private void update() {
         int number = ++asked;
-        if (!wanted || left || isSelection || !memory.isLoaded()) {
+        if (!wanted || notice != null || left || isSelection || !memory.isLoaded()) {
             show(Collections.emptyList(), null);
             return;
         }
@@ -549,6 +551,28 @@ final class FieldWords implements Suggestions {
         if (changed) {
             onChange.run();
         }
+    }
+
+    /** @param notice null for suggestions again */
+    void setNotice(String notice) {
+        if (Objects.equals(notice, this.notice)) {
+            return;
+        }
+        this.notice = notice;
+        if (notice == null) {
+            changed();
+        } else {
+            handler.removeCallbacks(look);
+            handler.removeCallbacks(lookAgain);
+            asked++;
+            show(Collections.emptyList(), null);
+        }
+        onChange.run();
+    }
+
+    @Override
+    public String notice() {
+        return notice;
     }
 
     @Override

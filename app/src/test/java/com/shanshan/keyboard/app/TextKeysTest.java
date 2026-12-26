@@ -45,7 +45,7 @@ public class TextKeysTest {
         field = new Field(context);
         when(service.getCurrentInputConnection()).thenReturn(field);
         when(service.getString(anyInt())).thenAnswer(call -> context.getString(call.getArgument(0)));
-        keys = new TextKeys(service, new FieldWords(service, TypingMemory.get(context), task -> { }, () -> { }), () -> { });
+        keys = new TextKeys(service, new FieldWords(service, TypingMemory.get(context), task -> { }, () -> { }), () -> { }, () -> { });
     }
 
     private void start(int inputType, int options) {
