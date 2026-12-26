@@ -28,6 +28,8 @@ final class WordModel {
     private final double total;
     /** The numbers of the words in alphabetical order, and where each word is there. */
     private final int[] alphabet, places;
+    /** How common the words before each place in alphabetical order are, together. */
+    private final double[] sums;
 
     /**
      * The words that follow the word n are those from starts[n] to starts[n + 1], by number. Every such pair
@@ -109,6 +111,10 @@ final class WordModel {
             alphabet[i] = numbers.get(sorted[i]);
             places[alphabet[i]] = i;
         }
+        sums = new double[sorted.length + 1];
+        for (int i = 0; i < sorted.length; i++) {
+            sums[i + 1] = sums[i] + counts[alphabet[i]];
+        }
     }
 
     int find(String word) {
@@ -165,6 +171,27 @@ final class WordModel {
         int at = word == UNKNOWN ? -1 : findIn(group, word);
         int different = starts[group + 1] - starts[group];
         return ((at < 0 ? 0 : COUNTS[followerCounts[at] & 0xFF]) + different * otherwise) / (totals[group] + different);
+    }
+
+    /** How likely the words from one place in alphabetical order to before another are anywhere, together. */
+    double shareOfPlaces(int from, int to) {
+        return (sums[to] - sums[from]) / (total + MORE);
+    }
+
+    /** The same in a group. */
+    double shareOfPlaces(int group, int from, int to, double otherwise) {
+        if (group == UNKNOWN || starts[group] == starts[group + 1]) {
+            return otherwise;
+        }
+        double sum = 0;
+        for (int at = starts[group]; at < starts[group + 1]; at++) {
+            int place = places[followers[at]];
+            if (place >= from && place < to) {
+                sum += COUNTS[followerCounts[at] & 0xFF];
+            }
+        }
+        int different = starts[group + 1] - starts[group];
+        return (sum + different * otherwise) / (totals[group] + different);
     }
 
     /** The place of the first word in alphabetical order that is not before this text. */

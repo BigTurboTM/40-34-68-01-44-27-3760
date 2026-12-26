@@ -228,6 +228,89 @@ public class KeyboardViewTest {
         typed("a");
     }
 
+    /** Only this letter can come next. */
+    private void expect(String letter) {
+        Aim aim = new Aim();
+        aim.setLanguage(letters -> {
+            double[] chances = new double[letters.length];
+            for (int i = 0; i < letters.length; i++) {
+                chances[i] = letters[i] == letter.charAt(0) ? 1 : 0;
+            }
+            return chances;
+        });
+        view.setAim(aim);
+    }
+
+    /** From near the right edge of E, this share of its height down. */
+    private void swipeBesideR(float... ways) {
+        RectF e = new RectF(place("e"));
+        float x = e.right - .05f * e.width();
+        touch(MotionEvent.ACTION_DOWN, x, e.centerY());
+        for (float way : ways) {
+            touch(MotionEvent.ACTION_MOVE, x, e.centerY() + way * e.height());
+        }
+        touch(MotionEvent.ACTION_UP, x, e.centerY() + ways[ways.length - 1] * e.height());
+    }
+
+    @Test
+    public void aTapBetweenTwoLettersIsForTheLikelierOne() {
+        swipeBesideR(0);
+        expect("r");
+        swipeBesideR(0);
+        // Thumbs roll while they tap
+        swipeBesideR(.2f);
+        view.setAim(null);
+        swipeBesideR(0);
+        assertEquals(Arrays.asList("e", "r", "r", "e"), log);
+    }
+
+    @Test
+    public void aSymbolIsForTheKeyUnderTheFinger() {
+        expect("r");
+        swipeBesideR(.2f, .6f);
+        swipeBesideR(.6f, 0);
+        assertEquals(Arrays.asList("3", "r"), log);
+    }
+
+    @Test
+    public void theLetterBeforeIsTypedBeforeTheNextIsChosen() {
+        List<Integer> typed = new ArrayList<>();
+        Aim aim = new Aim();
+        aim.setLanguage(letters -> {
+            typed.add(log.size());
+            return null;
+        });
+        view.setAim(aim);
+        RectF a = place("a"), e = place("e");
+        touch(MotionEvent.ACTION_DOWN, a.centerX(), a.centerY());
+        MotionEvent.PointerProperties[] fingers = {new MotionEvent.PointerProperties(), new MotionEvent.PointerProperties()};
+        fingers[1].id = 1;
+        MotionEvent.PointerCoords[] places = {new MotionEvent.PointerCoords(), new MotionEvent.PointerCoords()};
+        places[0].x = a.centerX();
+        places[0].y = a.centerY();
+        places[1].x = e.right - 1;
+        places[1].y = e.centerY();
+        MotionEvent second = MotionEvent.obtain(0, 0, MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT,
+                2, fingers, places, 0, 0, 1, 1, 0, 0, 0, 0);
+        view.dispatchTouchEvent(second);
+        second.recycle();
+        assertEquals(Arrays.asList(1), typed);
+    }
+
+    @Test
+    public void touchesBelowTheLastRowAreNotLearned() {
+        Aim aim = new Aim();
+        view.setAim(aim);
+        RectF space = place("Space");
+        touch(MotionEvent.ACTION_DOWN, space.centerX(), space.bottom + 20);
+        touch(MotionEvent.ACTION_UP, space.centerX(), space.bottom + 20);
+        assertEquals(Arrays.asList(" "), log);
+        assertEquals("", aim.takeWord().letters());
+        tap("e");
+        swipe("e", 0, .6f);
+        assertEquals("e", aim.takeWord().letters());
+    }
+
     @Test
     public void aSwipeDownTypesTheSymbol() {
         swipe("q", 0, .5f);

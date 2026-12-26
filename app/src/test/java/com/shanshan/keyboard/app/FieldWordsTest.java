@@ -12,10 +12,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.graphics.RectF;
 import android.inputmethodservice.InputMethodService;
 import android.os.Looper;
 import android.text.InputType;
 import android.text.Selection;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.SurroundingText;
@@ -23,6 +26,7 @@ import android.view.inputmethod.SurroundingText;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.shanshan.keyboard.Key;
+import com.shanshan.keyboard.KeyboardView;
 import com.shanshan.keyboard.Suggestions.Suggestion;
 import com.shanshan.keyboard.words.TypingMemory;
 
@@ -40,7 +44,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Types with the keyboard into a text field, with the words that the app comes with. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, qualifiers = "w411dp-h960dp-420dpi")
 public class FieldWordsTest {
     private static final int MESSAGE = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
@@ -397,5 +401,121 @@ public class FieldWordsTest {
         choose("Teh \u2192 The");
         shows("The door is open and nobody is at home ");
         assertTrue(bar().contains("Undo The"));
+    }
+
+    // Where the thumbs land
+
+    private KeyboardView view;
+
+    private void touch(String key, float right) {
+        if (view == null) {
+            view = new KeyboardView(context, keys);
+            view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            view.layout(0, 0, 1080, view.getMeasuredHeight());
+            memory.aim().setLanguage(words);
+        }
+        view.setAim(memory.aim());
+        RectF bounds = view.boundsOf(Key.get(key));
+        for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(0, 0, action, bounds.centerX() + right * bounds.width(), bounds.centerY(), 0);
+            view.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        settle();
+    }
+
+    /** Touches these keys, each this share of its width right of its middle. */
+    private void touches(String text, float right) {
+        for (char c : text.toCharArray()) {
+            touch(c == ' ' ? "Space" : String.valueOf(c), c == ' ' ? 0 : right);
+        }
+    }
+
+    private String landings() {
+        try {
+            return memory.aim().toJson().getJSONObject("tall").toString();
+        } catch (org.json.JSONException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void learnedFrom(String letters) {
+        for (char letter = 'a'; letter <= 'z'; letter++) {
+            assertEquals(landings() + " " + letter, letters.indexOf(letter) >= 0, landings().contains("\"" + letter + "\""));
+        }
+    }
+
+    @Test
+    public void theWordSoFarDecidesBetweenTwoLetters() {
+        start(LOWER, 0);
+        touches("th", 0);
+        touch("w", .45f);
+        shows("the");
+        touch("Space", 0);
+        touches("t", 0);
+        touch("w", .45f);
+        shows("the tw");
+    }
+
+    @Test
+    public void landingsAreLearnedFromWords() {
+        start(LOWER, 0);
+        touches("the", 0);
+        learnedFrom("");
+        touch("Space", 0);
+        learnedFrom("the");
+        touches("xqzv ", 0);
+        learnedFrom("the");
+    }
+
+    @Test
+    public void landingsAreLearnedFromTheWordThatWasMeant() {
+        start(LOWER, 0);
+        touches("becausr ", 0);
+        learnedFrom("");
+        choose("becausr \u2192 because");
+        // R was too far from E to have been meant for it
+        learnedFrom("becaus");
+    }
+
+    @Test
+    public void landingsAreLearnedFromAChosenWord() {
+        start(LOWER, 0);
+        touches("tomorr", 0);
+        choose("tomorrow");
+        learnedFrom("tomr");
+    }
+
+    @Test
+    public void noLandingsAreLearnedWhereNothingIs() {
+        start(LOWER, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        touches("the ", 0);
+        start(LOWER | InputType.TYPE_TEXT_VARIATION_PASSWORD, 0);
+        touches("the ", 0);
+        touches("the", 0);
+        start(LOWER, 0);
+        touch("Space", 0);
+        learnedFrom("");
+        memory.setLearning(false);
+        touches("the ", 0);
+        learnedFrom("");
+    }
+
+    @Test
+    public void aWordInAnotherFieldIsNotLearned() {
+        start(LOWER, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        touches("the", 0);
+        field = new Field(context);
+        start(LOWER, 0);
+        touches("and ", 0);
+        learnedFrom("and");
+    }
+
+    @Test
+    public void landingsAreForgottenWithTheWords() {
+        start(LOWER, 0);
+        touches("the ", 0);
+        memory.forget();
+        learnedFrom("");
     }
 }

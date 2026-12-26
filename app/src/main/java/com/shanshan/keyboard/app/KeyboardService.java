@@ -41,6 +41,7 @@ public final class KeyboardService extends InputMethodService {
                 view.showSuggestions();
             }
         });
+        memory.aim().setLanguage(words);
         keys = new TextKeys(this, words, () -> {
             if (view != null) {
                 view.invalidate();
@@ -118,6 +119,8 @@ public final class KeyboardService extends InputMethodService {
         }
         memory.setLearning(settings.getBoolean(Settings.LEARN, true));
         view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
+        // Passwords are typed with care, and nothing is known about their letters
+        view.setAim(FieldWords.areWantedIn(field) ? memory.aim() : null);
         keys.start(field);
     }
 

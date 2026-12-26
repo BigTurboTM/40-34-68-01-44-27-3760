@@ -18,8 +18,10 @@ import android.view.ViewConfiguration;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -89,7 +91,10 @@ public final class KeyboardView extends View {
 
     /** A finger on a key. */
     private static final class Finger {
-        final Key key;
+        /** The key it landed on, and the letter it is probably for. */
+        final Key nearest, likely;
+        /** The likely one, unless this becomes a symbol. */
+        Key key;
         final float startX, startY;
         /**
          * It landed below the last row, where thumbs land that reach low, but also swipes to leave the app and fingers that
@@ -113,8 +118,10 @@ public final class KeyboardView extends View {
         /** Holds the letter or repeats the key. */
         Runnable later;
 
-        Finger(Key key, float x, float y, boolean below) {
-            this.key = key;
+        Finger(Key nearest, Key likely, float x, float y, boolean below) {
+            this.nearest = nearest;
+            this.likely = likely;
+            key = likely;
             this.below = below;
             startX = x;
             startY = y;
@@ -158,6 +165,8 @@ public final class KeyboardView extends View {
     private final int touchSlop;
     private boolean vibrate = true, swipeForSymbols = true;
     private float lift = LIFT;
+    /** Null if every touch is for the nearest key. */
+    private Aim aim;
 
     /** Null if there are none. */
     private Suggestions suggestions;
@@ -207,6 +216,25 @@ public final class KeyboardView extends View {
     public void setSwipeForSymbols(boolean swipe) {
         swipeForSymbols = swipe;
         invalidate();
+    }
+
+    /** Decides between letters where a touch isn't clear. Null for the nearest key, always. */
+    public void setAim(Aim aim) {
+        this.aim = aim;
+        placeAim();
+    }
+
+    private void placeAim() {
+        if (aim == null) {
+            return;
+        }
+        Map<Key, RectF> letters = new HashMap<>();
+        for (Slot slot : slots) {
+            if (slot.key.isLetter()) {
+                letters.put(slot.key, slot.bounds);
+            }
+        }
+        aim.place(getWidth() > getResources().getDisplayMetrics().heightPixels, unit(), letters);
     }
 
     /** A light vibration for every key. */
@@ -417,6 +445,7 @@ public final class KeyboardView extends View {
             arrangeRow(row, left, top, right, height, gap);
             top += height + gap;
         }
+        placeAim();
         glass.place(getWidth(), getHeight(), keyBounds, u, KEY_RADIUS * u);
         synchronized (light) {
             if (light.setPlace(getWidth() / u, getHeight() / u, 1, 0)) {
@@ -766,11 +795,13 @@ public final class KeyboardView extends View {
             return;
         }
 
-        Key key = keyAt(x, y);
-        if (key == null) {
+        Key nearest = keyAt(x, y);
+        if (nearest == null) {
             return;
         }
-        Finger finger = new Finger(key, x, y, y > boundsOf(key).bottom && isInLastRow(key));
+        // Touches below the last row stay with it, because it has no letters
+        Key key = aim == null ? nearest : aim.choose(nearest, x, y);
+        Finger finger = new Finger(nearest, key, x, y, y > boundsOf(key).bottom && isInLastRow(key));
         fingers.put(id, finger);
         if (finger.below) {
             finger.waiting = true;
@@ -818,6 +849,9 @@ public final class KeyboardView extends View {
         finger.word = null;
         cancelLater(finger);
         letGo();
+        if (aim != null && key == finger.key && key.isLetter()) {
+            aim.typed(key, finger.startX, finger.startY);
+        }
         receiver.press(key);
         finger.typed = key;
         if (key.kind != Key.Kind.MODIFIER) {
@@ -902,9 +936,12 @@ public final class KeyboardView extends View {
         finger.swipe = swipe;
         if (!finger.enough && swipe == 1) {
             finger.enough = true;
+            // Nothing says which symbol is likely
+            finger.key = finger.nearest;
             tap();
         } else if (swipe < SWIPE_UNDONE) {
             finger.enough = false;
+            finger.key = finger.likely;
         }
         return true;
     }

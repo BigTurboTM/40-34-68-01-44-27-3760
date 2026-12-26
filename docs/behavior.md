@@ -9,7 +9,8 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 - **Nothing delays typing.** Everything reacts to a touch in the next picture, and only takes its time to settle.
 - **Motion is smooth or absent.** What moves is drawn at the screen's full rate, 120 Hz where there is that. Anything slower looks
   as if the keyboard performs badly and uses up the battery. When nothing moves, nothing is drawn.
-- **Typed text is private.** It is never logged, saved or sent. What is saved is how often words are used, see Learning.
+- **Typed text is private.** It is never logged, saved or sent. What is saved is how often words are
+  used and where thumbs land, see Learning.
 
 ## Places
 
@@ -64,7 +65,8 @@ If the system wants a key that changes to another keyboard, it comes after the f
 
 ## Touches
 
-- A touch between two keys is for the nearest one. So is a touch in the margin.
+- A touch between two keys is for the nearest one, or for the likelier one if both are letters, see Aim. The same
+  goes for a touch in the margin.
 - Touches in the lowest quarter of the bar are for the letters below it.
 - A key without a swipe is typed when the finger lands. The others wait until the finger lifts.
 - **The next finger ends the wait.** When it lands, the letter under the one before is typed first. This keeps the order of fast typing.
@@ -80,6 +82,25 @@ If the system wants a key that changes to another keyboard, it comes after the f
 - Swipes from the left and right edge are for the keys, not for the system's way back.
 - Held keys repeat after 400 ms, every 40 ms: Backspace, Del, Space, the arrows and the like. Letters and symbols don't, except in
   terminals and games. Enter doesn't when it sends or searches.
+
+## Aim
+
+A touch near the edge of a letter can be for the letter beside it. This is decided as the finger lands, and only between letters.
+
+- The middle of a key, half of its width by half of its height, is always for that key.
+- Otherwise the letters within 2.5 units of the touch are compared, and the highest score wins:
+  `−(distance²) / (2 × 2.3²) + ln(0.8 × chance + 0.2 / 26)`. The distance is to where the thumb usually lands for that letter, which
+  is the middle of the key at first. The second part is left out where nothing is known about the word.
+- The chance is the share of the words that go on with this letter, among those that begin like the letters so far. It uses the two
+  words before and the user's own words, like suggestions do.
+- **Where the thumb lands** is an average for each letter, as if 15 touches in the middle came before the first one. It is at most 2
+  units to the side and 3 up or down. After 200 touches of a letter all of them count half.
+- A phone on its side has averages of its own, because it is held in another way.
+- A swipe for a symbol is for the key under the finger, because nothing says which symbol is likely.
+- Fields without the bar, such as passwords, always use the nearest key.
+
+In a simulation of thumbs that miss the middle by about 2 units on average and spread by 2.3, 9 % of the letters were wrong with the
+nearest key and 3 % with this. No real typing has been measured.
 
 ## Swipes
 
@@ -199,5 +220,8 @@ so do all words with caps lock. Names are written the way the user writes them.
 - After 200,000 words all counts are halved, so that old habits fade.
 - Nothing is learned in fields without the bar, where the app asks not to learn, as private browser tabs do, or from text that was
   pasted or was there before.
-- Learned words stay on the device. They are in no backup, and typed text and learned words never get into a log.
+- **Landings** are learned as a word ends, if it is a word, from the touches that typed it. If a fix or a suggestion is taken, the
+  touches were for its letters. Touches more than 9 units to the side or 12 up or down of a letter weren't meant for it. Deleted
+  letters, symbols and touches below the last row don't count. Only a count and two sums are kept for each letter.
+- Learned words and landings stay on the device. They are in no backup, and typed text and learned words never get into a log.
 - There is a switch that stops learning, and a button that forgets everything.
