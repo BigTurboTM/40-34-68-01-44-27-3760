@@ -326,6 +326,71 @@ public class DictationTest {
         shows("Call (maybe, or not");
     }
 
+    private void writeAround(String before, String after) {
+        field.text.clear();
+        write(before + after);
+        Selection.setSelection(field.text, before.length());
+    }
+
+    /** Says "new" where the bar is. */
+    private void fits(String text, String result) {
+        int at = text.indexOf('|');
+        writeAround(text.substring(0, at), text.substring(at + 1));
+        hears("new");
+        shows(result);
+        understands("New.");
+        shows(result);
+    }
+
+    @Test
+    public void spacesFitTheTextAfter() {
+        start();
+        fits("the |car", "the new car");
+        fits("the| car", "the new car");
+        fits("the|car", "the new car");
+        fits("|car", "new car");
+        fits("the |(red) car", "the new (red) car");
+        fits("call |@bob", "call new @bob");
+        fits("the|\ncar", "the new\ncar");
+    }
+
+    @Test
+    public void noSpaceInFrontOfClosingMarks() {
+        start();
+        fits("the|, car", "the new, car");
+        fits("the car|.", "the car new.");
+        fits("the (car|)", "the (car new)");
+        fits("a|-b", "a new-b");
+    }
+
+    @Test
+    public void someMarksOpenAfterASpace() {
+        start();
+        fits("say |\"hi\"", "say new \"hi\"");
+        fits("say \"hi|\"", "say \"hi new\"");
+        fits("a |- b", "a new - b");
+    }
+
+    @Test
+    public void goesOnBetweenWords() {
+        writeAround("the ", "car");
+        start();
+        understands("big");
+        hears("old");
+        understands("old red");
+        shows("the big old red car");
+    }
+
+    @Test
+    public void takesTheSpaceBackWithTheWords() {
+        writeAround("the ", "car");
+        start();
+        hears("hm");
+        shows("the hm car");
+        hears("");
+        shows("the car");
+    }
+
     @Test
     public void marksAloneAreNothing() {
         start();
