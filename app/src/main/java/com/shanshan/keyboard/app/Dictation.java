@@ -44,6 +44,8 @@ final class Dictation implements RecognitionListener, Microphone {
     private static final int NOTICE_MS = 5000;
     /** How long the last words can take. */
     private static final int LAST_WORDS_MS = 3000;
+    /** How long Android has to begin a download. */
+    private static final int DOWNLOAD_START_MS = 60_000;
     /** In the recognizer's decibels, which Android doesn't define. These are guesses. */
     private static final float QUIET = 0, LOUD = 10;
     private static final String OPENING = "([{\u201c\u2018/", CLOSING = ".,!?;:)]}\u201d", SENTENCE_ENDS = ".!?";
@@ -191,7 +193,12 @@ final class Dictation implements RecognitionListener, Microphone {
             fail(R.string.speech_no_language);
             return;
         }
-        recognizer.triggerModelDownload(request(missing));
+        SpeechRecognizer downloader = recognizer;
+        recognizer = null;
+        downloader.setRecognitionListener(null);
+        downloader.triggerModelDownload(request(missing));
+        // Letting go of it at once could stop the download before it begins
+        handler.postDelayed(downloader::destroy, DOWNLOAD_START_MS);
         fail(R.string.speech_downloading);
     }
 
