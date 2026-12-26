@@ -145,8 +145,54 @@ public class DictationTest {
         assertTrue(isUncertain());
         hears("can you order");
         understands("Can you order me a coffee?");
-        shows("can you order me a coffee");
+        shows("can you order me a coffee?");
         assertFalse(isUncertain());
+    }
+
+    /** The model often takes the end of what it has heard so far for the end of a question. */
+    @Test
+    public void onlyACertainQuestionGetsItsMark() {
+        start();
+        hears("Can you?");
+        shows("can you");
+        hears("Can you come? I think?");
+        shows("can you come? I think");
+        understands("Can you come? I think so.");
+        shows("can you come? I think so");
+        understands("When?");
+        shows("can you come? I think so when?");
+    }
+
+    @Test
+    public void aQuestionDoesNotEndWithinASentence() {
+        writeAround("are you coming ", "to the party");
+        start();
+        understands("With me?");
+        shows("are you coming with me to the party");
+    }
+
+    @Test
+    public void aQuestionHasOneMark() {
+        writeAround("are you coming", "?");
+        start();
+        understands("With me?");
+        shows("are you coming with me?");
+    }
+
+    @Test
+    public void aQuestionCanGoInFrontOfASentence() {
+        writeAround("hi! ", "I'm late");
+        start();
+        understands("How are you?");
+        shows("hi! how are you? I'm late");
+    }
+
+    @Test
+    public void aQuestionCanEndTheText() {
+        writeAround("I'm late, ", "\nbye");
+        start();
+        understands("Are you there?");
+        shows("I'm late, are you there?\nbye");
     }
 
     @Test

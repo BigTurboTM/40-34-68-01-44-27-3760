@@ -5,6 +5,8 @@ What changed in how the keyboard behaves, for projects that keep their own copy.
 ## 0.2.17
 
 - **Speech between words.** Words that are spoken in front of another word get a space behind them, too.
+- **Question marks in speech.** A spoken question ends with a question mark, but not where words are added within a sentence. All
+  other marks except apostrophes and commas are still left out.
 
 ## 0.2.16
 

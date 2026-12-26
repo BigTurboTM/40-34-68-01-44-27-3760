@@ -110,6 +110,7 @@ public class HeardWordsTest {
         words.learn("hi shan", "hi shan", "hi shan", "ask niamh", "ask niamh", "ask niamh");
         assertEquals("shan", own("shaun", 0.6f));
         assertEquals("shan,", own("shaun,", 0.6f));
+        assertEquals("shan?", own("shaun?", 0.6f));
         assertEquals("shaun", own("shaun", 0.95f));
         // Common words have to be less certain
         assertEquals("than", own("than", 0.6f));

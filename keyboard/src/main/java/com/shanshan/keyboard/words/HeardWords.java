@@ -146,6 +146,11 @@ final class HeardWords {
         return words;
     }
 
+    /** The comma or question mark behind a word, or nothing. */
+    private static String mark(String part) {
+        return part.endsWith(",") ? "," : part.endsWith("?") ? "?" : "";
+    }
+
     private static String bare(String part) {
         return part.replaceAll("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$", "");
     }
@@ -334,7 +339,7 @@ final class HeardWords {
                 }
             }
         }
-        return best == null ? heard : heard.endsWith(",") ? best + "," : best;
+        return best == null ? heard : best + mark(heard);
     }
 
     /** Whether they only differ by an s, which is easily heard wrong but says nothing about the word. */
@@ -358,7 +363,7 @@ final class HeardWords {
         for (int at = 0; at < parts.size(); at++) {
             for (int count = Math.min(MAX_WORDS, parts.size() - at); count > 0; count--) {
                 String last = parts.get(at + count - 1);
-                String mark = last.endsWith(",") ? "," : "";
+                String mark = mark(last);
                 String words = String.join(" ", parts.subList(at, at + count));
                 words = words.substring(0, words.length() - mark.length());
                 Known entry = known.get(words.toLowerCase(Locale.ROOT));
