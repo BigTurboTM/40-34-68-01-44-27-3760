@@ -4,7 +4,10 @@ import android.content.Context;
 import android.util.AtomicFile;
 import android.util.Log;
 
+import com.shanshan.keyboard.Aim;
+
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -13,14 +16,15 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * What this device knows about typing: the dictionary, which words follow each other in English, and what its user has
- * typed. The last is kept in a file. Nothing of it may ever get into the log.
+ * What this device knows about typing: the dictionary, which words follow each other in English, what its user has typed, and
+ * where the user's thumbs land. The last two are kept in files. Nothing of it may ever get into the log.
  */
 public final class TypingMemory {
     private static final String TAG = "TypingMemory";
@@ -29,9 +33,10 @@ public final class TypingMemory {
     private static TypingMemory instance;
 
     private final Context context;
-    // Never part of a backup by Android, which would take it to Google's servers
-    private final AtomicFile file;
+    // Never part of a backup by Android, which would take them to Google's servers
+    private final AtomicFile wordsFile, aimFile;
     private final ScheduledExecutorService saver = startWorker("Typing memory");
+    private final Aim aim = new Aim();
 
     private volatile WordFixer fixer;
     private volatile WordPredictor predictor;
@@ -49,7 +54,8 @@ public final class TypingMemory {
 
     TypingMemory(Context context) {
         this.context = context;
-        file = new AtomicFile(new File(context.getNoBackupFilesDir(), "learned-words.json"));
+        wordsFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "learned-words.json"));
+        aimFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "thumbs.json"));
     }
 
     private static ScheduledExecutorService startWorker(String name) {
@@ -76,6 +82,7 @@ public final class TypingMemory {
             LearnedWords newLearned = readWords(newFixer);
             WordPredictor newPredictor = new WordPredictor(new WordModel(model), newLearned);
             newFixer.setContext(newLearned, newPredictor);
+            readAim();
             learned = newLearned;
             fixer = newFixer;
             predictor = newPredictor;
@@ -86,8 +93,8 @@ public final class TypingMemory {
 
     private LearnedWords readWords(WordFixer dictionary) {
         try {
-            if (file.getBaseFile().exists()) {
-                return new LearnedWords(dictionary::isInDictionary, new String(file.readFully(), StandardCharsets.UTF_8));
+            if (wordsFile.getBaseFile().exists()) {
+                return new LearnedWords(dictionary::isInDictionary, new String(wordsFile.readFully(), StandardCharsets.UTF_8));
             }
         } catch (IOException | JSONException e) {
             // The message could have words in it
@@ -96,8 +103,23 @@ public final class TypingMemory {
         return new LearnedWords(dictionary::isInDictionary);
     }
 
+    private void readAim() {
+        try {
+            if (aimFile.getBaseFile().exists()) {
+                aim.read(new JSONObject(new String(aimFile.readFully(), StandardCharsets.UTF_8)));
+            }
+        } catch (IOException | JSONException e) {
+            Log.w(TAG, "Where the thumbs land can't be read: " + e.getClass().getSimpleName());
+        }
+    }
+
     public boolean isLoaded() {
         return predictor != null;
+    }
+
+    /** Where the thumbs land. Call {@link #saveSoon} after it has learned something. */
+    public Aim aim() {
+        return aim;
     }
 
     public void setLearning(boolean learning) {
@@ -115,9 +137,19 @@ public final class TypingMemory {
         return predictor.predict(before, start, capital, limit);
     }
 
+    /** See {@link WordPredictor#nextLetters}. */
+    public double[] nextLetters(List<String> before, String start, char[] letters) {
+        return predictor.nextLetters(before, start, letters);
+    }
+
     /** See {@link WordFixer#suggest}. */
     public List<String> fixes(List<String> before, String word, int limit) {
         return fixer == null ? Collections.emptyList() : fixer.suggest(before, word, limit);
+    }
+
+    /** Whether this is a word, or one of the user's own. */
+    public boolean isKnown(String word) {
+        return fixer != null && fixer.isKnown(word.toLowerCase(Locale.ROOT));
     }
 
     /** @param before the words before it in this sentence, oldest first, or null if they aren't known */
@@ -146,7 +178,7 @@ public final class TypingMemory {
 
     // Files
 
-    private synchronized void saveSoon() {
+    public synchronized void saveSoon() {
         if (!saving) {
             saving = true;
             saver.schedule(this::save, SAVE_DELAY_SECONDS, TimeUnit.SECONDS);
@@ -168,7 +200,8 @@ public final class TypingMemory {
             return;
         }
         try {
-            write(file, learned.save());
+            write(wordsFile, learned.save());
+            write(aimFile, aim.toJson().toString());
         } catch (IOException | JSONException e) {
             Log.w(TAG, "What was learned can't be saved: " + e.getClass().getSimpleName());
         }
@@ -187,11 +220,13 @@ public final class TypingMemory {
 
     /** Forgets everything that was learned. */
     public void forget() {
+        aim.forget();
         saver.execute(this::forgetNow);
     }
 
     void forgetNow() {
         load();
+        aim.forget();
         if (learned != null) {
             learned.forget();
             save();

@@ -183,7 +183,8 @@ public final class WordFixer {
         return word.substring(1).equals(word.substring(1).toLowerCase());
     }
 
-    private boolean isKnown(String word) {
+    /** Whether a word in lower case is in the dictionary or one of someone's own. */
+    boolean isKnown(String word) {
         return isInDictionary(word) || learned.contains(word)
                 || word.endsWith("'s") && (isInDictionary(word.substring(0, word.length() - 2))
                 || learned.contains(word.substring(0, word.length() - 2)));
