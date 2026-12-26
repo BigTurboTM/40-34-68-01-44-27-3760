@@ -2,6 +2,10 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.10
+
+- **No globe key.** It changed to another keyboard when it was touched by mistake. The space bar has its place.
+
 ## 0.2.9
 
 - **Shift is off when typing begins** in a text field. It still turns on by itself for the sentences after that.

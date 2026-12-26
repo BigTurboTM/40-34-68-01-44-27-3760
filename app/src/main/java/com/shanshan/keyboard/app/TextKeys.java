@@ -9,7 +9,6 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
-import android.view.inputmethod.InputMethodManager;
 
 import com.shanshan.keyboard.Key;
 import com.shanshan.keyboard.KeyReceiver;
@@ -54,7 +53,6 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     private boolean shiftHeld, usedWhileHeld;
     /** Typing hasn't begun here, or it was turned off by hand, so it doesn't come by itself until something is typed. */
     private boolean shiftRefused;
-    private boolean switched;
 
     /**
      * @param beforeTyping called before a key changes the field
@@ -169,8 +167,6 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     public void press(Key key) {
         if (key == Key.SHIFT) {
             pressShift();
-        } else if (key == Key.SWITCH) {
-            switched = false;
         } else if (key.kind != Key.Kind.PAGE) {
             type(key);
         }
@@ -178,12 +174,7 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
 
     @Override
     public void repeat(Key key) {
-        if (key == Key.SWITCH) {
-            if (!switched) {
-                switched = true;
-                service.getSystemService(InputMethodManager.class).showInputMethodPicker();
-            }
-        } else if (key == Key.SPACE || key.kind == Key.Kind.ACTION && !(key == Key.ENTER && action() != null)
+        if (key == Key.SPACE || key.kind == Key.Kind.ACTION && !(key == Key.ENTER && action() != null)
                 || field.inputType == InputType.TYPE_NULL) {
             // Letters don't repeat, because a finger that rests isn't meant to type more. Games are different.
             type(key);
@@ -194,15 +185,11 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     public void release(Key key) {
         if (key == Key.SHIFT) {
             releaseShift();
-        } else if (key == Key.SWITCH && !switched) {
-            switched = true;
-            service.switchToNextInputMethod(false);
         }
     }
 
     @Override
     public void releaseAll() {
-        switched = true;
         if (shiftHeld) {
             releaseShift();
         }

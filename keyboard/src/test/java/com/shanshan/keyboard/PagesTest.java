@@ -12,7 +12,7 @@ public class PagesTest {
     /** Every character that a PC keyboard has can be typed, with a tap or a swipe. */
     @Test
     public void allCharactersAreThere() {
-        Pages pages = Pages.text(true);
+        Pages pages = Pages.text();
         Set<String> there = new TreeSet<>(), wanted = new TreeSet<>();
         for (List<List<Pages.Cell>> page : List.of(pages.letters, pages.symbols)) {
             for (List<Pages.Cell> row : page) {

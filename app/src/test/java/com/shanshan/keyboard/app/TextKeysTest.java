@@ -214,14 +214,4 @@ public class TextKeysTest {
         assertEquals(List.of(KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_SPACE), field.codes);
         shows("");
     }
-
-    @Test
-    public void aCancelledTouchDoesNotChangeTheKeyboard() {
-        keys.press(Key.SWITCH);
-        keys.releaseAll();
-        keys.release(Key.SWITCH);
-        verify(service, never()).switchToNextInputMethod(false);
-        tap("Switch");
-        verify(service).switchToNextInputMethod(false);
-    }
 }

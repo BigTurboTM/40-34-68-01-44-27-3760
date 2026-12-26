@@ -133,7 +133,6 @@ public final class KeyboardView extends View {
     private static final float SUGGESTION_OPACITY = .8f, DIVIDER_OPACITY = .2f;
     /** The arrow over the word on the space bar. */
     private static final float ARROW_WIDTH = 2.2f, ARROW_HEIGHT = .9f, ARROW_LINE = .3f;
-    private static final float GLOBE_RADIUS = 2;
     /** The place of the microphone at the end of the bar, and the light behind it while it listens. */
     private static final float MICROPHONE_WIDTH = 15, MICROPHONE_LIGHT_WIDTH = 11, MICROPHONE_LIGHT_HEIGHT = 8;
     /** The bars that move with the voice: how many there are on each side of the middle one, and how far apart. */
@@ -183,7 +182,7 @@ public final class KeyboardView extends View {
     private int touchedBy;
     private float touchedX, touchedY;
 
-    private Pages pages = Pages.text(false);
+    private Pages pages = Pages.text();
     private List<List<Pages.Cell>> page = pages.first;
     private final List<Slot> slots = new ArrayList<>();
     /** The places of the slots. */
@@ -591,8 +590,6 @@ public final class KeyboardView extends View {
                 drawSureWord(canvas, sure.label, slot.bounds, ink, fade(Tint.mix(tint.soft, Tint.INK_ON_WHITE, darkInk),
                         shown * newWordOpacity(motion.word(Suggestions.MAX, sure.label, now))),
                         motion.swipe(slot.key, now), motion.enough(slot.key, now), u);
-            } else if (slot.key == Key.SWITCH) {
-                drawGlobe(canvas, slot.bounds, ink, u);
             } else {
                 drawLabel(canvas, label, slot.bounds, ink, (slot.key.isNamed() ? NAME_TEXT : CHARACTER_TEXT) * u);
             }
@@ -768,16 +765,6 @@ public final class KeyboardView extends View {
             text.setTextSize(size * widest / width);
         }
         canvas.drawText(label, bounds.centerX(), bounds.centerY() - (text.ascent() + text.descent()) / 2, text);
-    }
-
-    /** For the key that changes the keyboard. */
-    private void drawGlobe(Canvas canvas, RectF bounds, int color, float u) {
-        float x = bounds.centerX(), y = bounds.centerY(), radius = GLOBE_RADIUS * u, narrow = .45f * radius;
-        line.setColor(color);
-        line.setStrokeWidth(ARROW_LINE * u);
-        canvas.drawCircle(x, y, radius, line);
-        canvas.drawOval(x - narrow, y - radius, x + narrow, y + radius, line);
-        canvas.drawLine(x - radius, y, x + radius, y, line);
     }
 
     // Touch
