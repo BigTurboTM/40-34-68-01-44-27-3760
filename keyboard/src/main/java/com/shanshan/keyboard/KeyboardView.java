@@ -127,6 +127,13 @@ public final class KeyboardView extends View {
     /** The arrow over the word on the space bar. */
     private static final float ARROW_WIDTH = 2.2f, ARROW_HEIGHT = .9f, ARROW_LINE = .3f;
     private static final float GLOBE_RADIUS = 2;
+    /** The place of the microphone at the end of the bar, and the light behind it while it listens. */
+    private static final float MICROPHONE_WIDTH = 15, MICROPHONE_LIGHT_WIDTH = 11, MICROPHONE_LIGHT_HEIGHT = 8;
+    /** The bars that move with the voice: how many there are on each side of the middle one, and how far apart. */
+    private static final int WAVE_BARS = 4;
+    private static final float WAVE_STEP = 1.5f, WAVE_LINE = .7f, WAVE_LOW = 1, WAVE_HIGH = 6;
+    /** How long the wave takes for most of the way to another loudness, and the loudness that can't be seen. */
+    private static final float WAVE_MS = 70, STILL = .01f;
     /** How much larger a key gets that is held down, and how far words and letters move as they come in. */
     private static final float GROWTH = .07f, WORD_RISE = 1.4f, PAGE_RISE = 2.4f, TAKEN_RISE = 12;
     /** How much larger the symbol or word gets once the swipe is far enough. */
@@ -137,6 +144,11 @@ public final class KeyboardView extends View {
     private static final float NEW_WORD_OPACITY = .45f;
     /** Keys with a name instead of a character are a little darker. */
     private static final float KEY = 1.05f, NAMED_KEY = .85f;
+
+    /** The size of a picture for {@link #setPicture}. */
+    public static final int PICTURE_WIDTH = Reflection.SOURCE_WIDTH, PICTURE_HEIGHT = Reflection.SOURCE_HEIGHT;
+    /** How long the light takes to change its colors with the app. */
+    private static final int NEW_TINT_MS = 500;
 
     private final KeyReceiver receiver;
     private Tint tint = Tint.NONE;
@@ -169,8 +181,21 @@ public final class KeyboardView extends View {
     private final List<RectF> keyBounds = new ArrayList<>();
     /** The bar with suggestions, or empty. */
     private final RectF barBounds = new RectF();
+    /** Next to the bar, or empty. */
+    private final RectF microphoneBounds = new RectF();
+    /** Null if there is none. */
+    private Microphone microphone;
+    /** The loudness that is shown, which follows the real one smoothly, and when that was. */
+    private float loudness;
+    private long loudnessTime;
     private final GlassKeys glass = new GlassKeys();
+    /** Guards itself, because pictures come on another thread. */
     private final Reflection light = new Reflection();
+    /** The light comes from {@link #setPicture} and not from the tint. */
+    private volatile boolean hasPicture;
+    /** The light is on its way to the last picture since then, and takes this long. */
+    private long glideStart;
+    private int glideMs = 1;
 
     private final SparseArray<Finger> fingers = new SparseArray<>();
     /** A key whose finger is gone already, or null. */
@@ -213,9 +238,60 @@ public final class KeyboardView extends View {
     }
 
     public void setTint(Tint tint) {
+        if (tint.equals(this.tint)) {
+            return;
+        }
         this.tint = tint;
-        light.follow(tint.picture(), 1);
-        arrange();
+        synchronized (light) {
+            if (!hasPicture) {
+                light.follow(tint.picture(), 1);
+                light.render();
+                show(GlassKeys.light(light), NEW_TINT_MS);
+            }
+        }
+    }
+
+    /** Goes back to the colors of the tint. */
+    public void clearPicture() {
+        synchronized (light) {
+            if (hasPicture) {
+                hasPicture = false;
+                light.follow(tint.picture(), 1);
+                light.render();
+                show(GlassKeys.light(light), NEW_TINT_MS);
+            }
+        }
+    }
+
+    /**
+     * Lights the keys with what is above them. Can be called on any thread, and works the light out on that one.
+     *
+     * @param picture opaque ARGB, {@link #PICTURE_WIDTH} by {@link #PICTURE_HEIGHT}
+     * @param ms      how long the light takes to get there: the time until the next picture, so that it never stops
+     */
+    public void setPicture(int[] picture, int ms) {
+        synchronized (light) {
+            boolean first = !hasPicture;
+            hasPicture = true;
+            if (light.follow(picture, 1) || first) {
+                light.render();
+                GlassKeys.Light next = GlassKeys.light(light);
+                handler.post(() -> {
+                    // Unless the picture was cleared in the meantime
+                    if (hasPicture) {
+                        show(next, first ? NEW_TINT_MS : ms);
+                    }
+                });
+            }
+        }
+    }
+
+    /** It doesn't glide while nobody sees it. */
+    private void show(GlassKeys.Light next, int ms) {
+        glass.show(next, isShown() && ValueAnimator.areAnimatorsEnabled());
+        glideStart = SystemClock.uptimeMillis();
+        glideMs = ms;
+        invalidate();
     }
 
     /** Shows the keys for a text field, starting with the first page. */
@@ -237,6 +313,14 @@ public final class KeyboardView extends View {
         this.suggestions = suggestions;
         requestLayout();
         arrange();
+    }
+
+    /** @param microphone null for a bar without the button. It is only there together with suggestions. */
+    public void setMicrophone(Microphone microphone) {
+        if (microphone != this.microphone) {
+            this.microphone = microphone;
+            arrange();
+        }
     }
 
     /** Call it when there are other suggestions. They always have the same places. */
@@ -266,6 +350,11 @@ public final class KeyboardView extends View {
             }
         }
         return null;
+    }
+
+    /** Empty if it isn't shown. */
+    RectF boundsOfMicrophone() {
+        return microphoneBounds;
     }
 
     /** Where a key is, or null if it isn't shown. */
@@ -340,6 +429,7 @@ public final class KeyboardView extends View {
         slots.clear();
         keyBounds.clear();
         barBounds.setEmpty();
+        microphoneBounds.setEmpty();
         float u = unit(), gap = GAP * u;
         float left = getPaddingLeft() + MARGIN * u, right = getWidth() - getPaddingRight() - MARGIN * u;
         float top = getPaddingTop() + MARGIN * u, bottom = getHeight() - roomBelow(getWidth());
@@ -349,6 +439,10 @@ public final class KeyboardView extends View {
         }
         if (suggestions != null) {
             barBounds.set(left, top, right, top + BAR_HEIGHT * height);
+            if (microphone != null) {
+                barBounds.right -= MICROPHONE_WIDTH * u;
+                microphoneBounds.set(barBounds.right, barBounds.top, right, barBounds.bottom);
+            }
             top = barBounds.bottom + gap;
         }
         for (List<Pages.Cell> row : page) {
@@ -356,9 +450,12 @@ public final class KeyboardView extends View {
             top += height + gap;
         }
         glass.place(getWidth(), getHeight(), keyBounds, u, KEY_RADIUS * u);
-        light.setPlace(getWidth() / u, getHeight() / u, 1, 0);
-        light.render();
-        glass.show(light);
+        synchronized (light) {
+            if (light.setPlace(getWidth() / u, getHeight() / u, 1, 0)) {
+                light.render();
+                glass.show(GlassKeys.light(light), false);
+            }
+        }
         // A swipe from the screen's edge would go back, and take the letter from a thumb that lands there
         setSystemGestureExclusionRects(Collections.singletonList(
                 new Rect(0, (int) keyBounds.get(0).top, getWidth(), (int) Math.ceil(bottom))));
@@ -389,12 +486,15 @@ public final class KeyboardView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        long now = SystemClock.uptimeMillis();
+        float glide = Math.min(1, (float) (now - glideStart) / glideMs);
+        glass.glide(glide);
         canvas.drawColor(tint.panel);
         glass.drawGround(canvas);
-        long now = SystemClock.uptimeMillis();
         drawKeys(canvas, now);
         drawSuggestions(canvas, now);
-        if (motion.isMoving(now)) {
+        boolean isWaving = drawMicrophone(canvas, now);
+        if (motion.isMoving(now) || glide < 1 || isWaving) {
             postInvalidateOnAnimation();
         }
     }
@@ -505,8 +605,67 @@ public final class KeyboardView extends View {
                     : fade(tint.soft, SUGGESTION_OPACITY * newWordOpacity(shown)), SUGGESTION_TEXT * u);
         }
         if (suggestions.notice() != null) {
-            drawLabel(canvas, suggestions.notice(), barBounds, tint.soft, SUGGESTION_TEXT * u);
+            RectF place = new RectF(barBounds);
+            if (microphone != null && microphone.isOn()) {
+                // Beside the wave
+                place.right = place.centerX();
+            }
+            drawLabel(canvas, suggestions.notice(), place, tint.soft, SUGGESTION_TEXT * u);
         }
+    }
+
+    /** @return whether something moves */
+    private boolean drawMicrophone(Canvas canvas, long now) {
+        if (microphoneBounds.isEmpty()) {
+            return false;
+        }
+        float u = unit(), x = microphoneBounds.centerX(), y = microphoneBounds.centerY();
+        boolean isOn = microphone.isOn();
+        if (isOn) {
+            fill.setColor(Tint.INK);
+            canvas.drawRoundRect(x - MICROPHONE_LIGHT_WIDTH / 2 * u, y - MICROPHONE_LIGHT_HEIGHT / 2 * u,
+                    x + MICROPHONE_LIGHT_WIDTH / 2 * u, y + MICROPHONE_LIGHT_HEIGHT / 2 * u,
+                    MICROPHONE_LIGHT_HEIGHT / 2 * u, MICROPHONE_LIGHT_HEIGHT / 2 * u, fill);
+        }
+        int color = isOn ? Tint.INK_ON_WHITE : fade(tint.soft, SUGGESTION_OPACITY);
+        fill.setColor(color);
+        canvas.drawRoundRect(x - .95f * u, y - 2.75f * u, x + .95f * u, y + .6f * u, .95f * u, .95f * u, fill);
+        line.setColor(color);
+        line.setStrokeWidth(.45f * u);
+        line.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawArc(x - 1.75f * u, y - 2.05f * u, x + 1.75f * u, y + 1.45f * u, 20, 140, false, line);
+        canvas.drawLine(x, y + 1.45f * u, x, y + 2.5f * u, line);
+        line.setStrokeCap(Paint.Cap.BUTT);
+        return isOn ? drawWave(canvas, now) : stopWave();
+    }
+
+    private boolean stopWave() {
+        loudness = 0;
+        return false;
+    }
+
+    /** Louder is higher. In silence it is a row of dots that don't move. */
+    private boolean drawWave(Canvas canvas, long now) {
+        float target = Math.max(0, Math.min(1, microphone.loudness()));
+        boolean moves = ValueAnimator.areAnimatorsEnabled();
+        if (moves) {
+            // It may have been still for long
+            long passed = Math.min(50, now - loudnessTime);
+            loudness += (target - loudness) * (1 - (float) Math.exp(-passed / WAVE_MS));
+            loudness = loudness < STILL && target < STILL ? 0 : loudness;
+        }
+        loudnessTime = now;
+        float u = unit(), x = barBounds.left + .68f * barBounds.width(), y = barBounds.centerY();
+        fill.setColor(tint.soft);
+        for (int i = -WAVE_BARS; i <= WAVE_BARS; i++) {
+            // Two waves of different length, so that it doesn't repeat
+            double wave = .5 + .5 * Math.sin(now / 90. + i * 1.7) * Math.sin(now / 310. + i * .6);
+            float height = (WAVE_LOW + (WAVE_HIGH - WAVE_LOW) * loudness * (float) wave * (1 - Math.abs(i) / (WAVE_BARS + 2f))) * u;
+            float left = x + (i * WAVE_STEP - WAVE_LINE / 2) * u;
+            canvas.drawRoundRect(left, y - height / 2, left + WAVE_LINE * u, y + height / 2, WAVE_LINE / 2 * u,
+                    WAVE_LINE / 2 * u, fill);
+        }
+        return moves && (loudness > 0 || target >= STILL);
     }
 
     /** How far down a key is from its place. */
@@ -686,7 +845,13 @@ public final class KeyboardView extends View {
     private void fingerDown(int id, float x, float y) {
         // Fast typing with overlapping thumbs keeps its order
         typeWaiting();
-        if (barBounds.contains(x, y) && y < barBounds.bottom - BAR_SHARE_OF_LETTERS * barBounds.height()) {
+        boolean isInBar = y < barBounds.bottom - BAR_SHARE_OF_LETTERS * barBounds.height();
+        if (isInBar && microphoneBounds.contains(x, y)) {
+            tap();
+            microphone.toggle();
+            return;
+        }
+        if (isInBar && barBounds.contains(x, y)) {
             int at = suggestionAt(x);
             if (at < 0 || touched != null) {
                 return;

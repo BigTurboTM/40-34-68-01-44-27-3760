@@ -79,6 +79,7 @@ public class DictationTest {
         info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
         words.start(info, false);
         dictation = new Dictation(service, words, () -> { });
+        dictation.setField(info);
     }
 
     private ShadowSpeechRecognizer recognizer() {
@@ -87,7 +88,7 @@ public class DictationTest {
     }
 
     private void start(String... installed) {
-        dictation.toggle(info);
+        dictation.toggle();
         RecognitionSupport.Builder support = new RecognitionSupport.Builder().addSupportedOnDeviceLanguage("en-US");
         for (String language : installed) {
             support.addInstalledOnDeviceLanguage(language);
@@ -160,7 +161,7 @@ public class DictationTest {
     public void secondTapWaitsForTheLastWords() {
         start("en-US");
         hears("see you");
-        dictation.toggle(info);
+        dictation.toggle();
         assertFalse(dictation.isOn());
         understands("see you soon");
         shows("See you soon");
@@ -172,7 +173,7 @@ public class DictationTest {
     public void lastWordsDontTakeForever() {
         start("en-US");
         hears("see you");
-        dictation.toggle(info);
+        dictation.toggle();
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
         shows("See you");
         assertFalse(isUncertain());
@@ -243,7 +244,7 @@ public class DictationTest {
     @Test
     public void asksForTheMicrophone() {
         shadowOf(service.getApplication()).denyPermissions(Manifest.permission.RECORD_AUDIO);
-        dictation.toggle(info);
+        dictation.toggle();
         Intent asked = shadowOf(service.getApplication()).getNextStartedActivity();
         assertEquals(MicrophoneActivity.class.getName(), asked.getComponent().getClassName());
         assertFalse(dictation.isOn());
@@ -252,7 +253,7 @@ public class DictationTest {
     @Test
     public void saysWhenThePhoneCannot() {
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false);
-        dictation.toggle(info);
+        dictation.toggle();
         assertFalse(dictation.isOn());
         assertEquals(service.getString(R.string.speech_missing), words.notice());
         dictation.interrupt();

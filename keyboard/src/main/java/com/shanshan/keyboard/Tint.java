@@ -1,7 +1,8 @@
 package com.shanshan.keyboard;
 
 /**
- * The colors around the keys: one hue, always dark enough for white text, and the light that falls on them from above.
+ * The colors around the keys: one hue, always dark enough for white text, and street lights in the colors of an app or of
+ * the wallpaper, which are reflected by the ground and the glass.
  */
 public final class Tint {
     static final int INK = 0xFFFFFFFF;
@@ -10,8 +11,18 @@ public final class Tint {
 
     private static final double MAX_CHROMA = .085, MAX_SOFT_CHROMA = .03;
     private static final double MIN_LIGHT = .57, MAX_LIGHT = .74, MAX_LIGHT_CHROMA = .14;
-    /** What the light falls into. */
-    private static final int DARK = 0xFF23262D;
+    /** The night around the street lights, and a lamp that is always there. */
+    private static final int NIGHT = 0xFF0B0D13, LAMP = 0xFFFFD9A0;
+    /** Where the lights are, and how large, as shares of the picture: left, top, half of the width, half of the height. */
+    private static final float[][] PLACES = {{.19f, .81f, .13f, .39f}, {.48f, .66f, .07f, .47f}, {.69f, .84f, .11f, .34f},
+            {.92f, .62f, .08f, .39f}, {.34f, .45f, .06f, .27f}};
+    private static final float[] STRENGTHS = {1, .55f, .95f, .6f, .5f};
+
+    /** Colors are sorted into this many hues. Weaker ones than this, in Oklab, are grey. */
+    private static final int HUES = 12;
+    private static final double LEAST_CHROMA = .04;
+    /** How much of an icon has a color at least, and how much of the second color there is next to the first. */
+    private static final double LEAST_COLOR = .02, LEAST_SECOND = .15;
 
     /** Neutral grey, with a little blue. */
     public static final Tint NONE = new Tint(0xFF7F8592, 0xFF6B707C);
@@ -21,6 +32,49 @@ public final class Tint {
     /** For text that matters less than white text. */
     public final int soft;
     private final int main, second;
+
+    /**
+     * The one or two strongest colors of an app's icon.
+     *
+     * @param pixels in any order
+     * @return null if the icon has no colors
+     */
+    public static Tint ofIcon(int[] pixels) {
+        double[] weights = new double[HUES];
+        double[][] sums = new double[HUES][3];
+        for (int pixel : pixels) {
+            double[] lab = toLab(pixel);
+            double chroma = Math.hypot(lab[1], lab[2]);
+            if (pixel >>> 24 < 128 || chroma < LEAST_CHROMA) {
+                continue;
+            }
+            int hue = (int) ((Math.atan2(lab[2], lab[1]) / (2 * Math.PI) + 1) * HUES) % HUES;
+            weights[hue] += chroma;
+            for (int i = 0; i < 3; i++) {
+                sums[hue][i] += chroma * lab[i];
+            }
+        }
+        int main = 0, second = -1;
+        for (int hue = 0; hue < HUES; hue++) {
+            main = weights[hue] > weights[main] ? hue : main;
+        }
+        if (weights[main] < LEAST_COLOR * LEAST_CHROMA * pixels.length || weights[main] == 0) {
+            return null;
+        }
+        for (int hue = 0; hue < HUES; hue++) {
+            int apart = Math.abs(hue - main);
+            if (Math.min(apart, HUES - apart) > 1 && weights[hue] > LEAST_SECOND * weights[main]
+                    && (second < 0 || weights[hue] > weights[second])) {
+                second = hue;
+            }
+        }
+        int color = average(sums[main], weights[main]);
+        return new Tint(color, second < 0 ? color : average(sums[second], weights[second]));
+    }
+
+    private static int average(double[] sum, double weight) {
+        return toRgb(sum[0] / weight, Math.hypot(sum[1], sum[2]) / weight, Math.atan2(sum[2], sum[1]));
+    }
 
     /** @param main and second are colors to take the hue and the light from, such as those of the wallpaper */
     public Tint(int main, int second) {
@@ -39,25 +93,41 @@ public final class Tint {
                 Math.min(MAX_LIGHT_CHROMA, Math.hypot(lab[1], lab[2]) * 1.7), Math.atan2(lab[2], lab[1]));
     }
 
-    /**
-     * A picture for {@link Reflection#follow}: one large, soft glow at the lower edge, and a weaker one beside it that runs
-     * into it. The keyboard is lit as if this were above it.
-     */
+    /** A picture for {@link Reflection#follow}: a few street lights at night. */
     int[] picture() {
         int width = Reflection.SOURCE_WIDTH, height = Reflection.SOURCE_HEIGHT;
-        int[] pixels = new int[width * height];
+        int[] lights = {main, LAMP, second, main, second}, pixels = new int[width * height];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                float across = (x + .5f) / width, up = 1 - (y + .5f) / height;
-                float strong = glow(across - .36f, .42f, up), weak = .55f * glow(across - .88f, .34f, up);
-                pixels[y * width + x] = mix(mix(DARK, second, weak), main, strong);
+                int color = NIGHT;
+                for (int i = 0; i < lights.length; i++) {
+                    float across = ((x + .5f) / width - PLACES[i][0]) / PLACES[i][2];
+                    float down = ((y + .5f) / height - PLACES[i][1]) / PLACES[i][3];
+                    color = add(color, lights[i], STRENGTHS[i] * (float) Math.exp(-2 * (across * across + down * down)));
+                }
+                pixels[y * width + x] = color;
             }
         }
         return pixels;
     }
 
-    private static float glow(float across, float wide, float up) {
-        return (float) Math.exp(-across * across / (wide * wide) - up * up / .5f);
+    private static int add(int color, int light, float share) {
+        int sum = 0xFF;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            sum = sum << 8 | Math.min(255, (color >> shift & 0xFF) + Math.round((light >> shift & 0xFF) * share));
+        }
+        return sum;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Tint && ((Tint) other).main == main && ((Tint) other).second == second
+                && ((Tint) other).panel == panel && ((Tint) other).soft == soft;
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * main + second;
     }
 
     static int mix(int from, int to, float share) {

@@ -19,30 +19,83 @@ import java.util.List;
  */
 final class GlassKeys {
     /** What the keys look like without the GPU, which has the shaders. */
-    private static final int PLAIN_KEY = 0x24FFFFFF, PLAIN_GROUND = 0x40000000, EDGE = 0x24FFFFFF;
+    private static final int PLAIN_KEY = 0x24FFFFFF, PLAIN_GROUND = 0x40000000, EDGE = 0x24FFFFFF, PLAIN_BRIGHT = 0xFFBBBBBB;
     /** The way that light is bent changes slowly across a key, so fewer pixels are enough. */
     private static final float SHAPE_SCALE = .5f;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF all = new RectF(), block = new RectF();
     private final List<RectF> drawn = new ArrayList<>();
-    private final Bitmap glow = Bitmap.createBitmap(Reflection.GLOW_WIDTH, Reflection.GLOW_HEIGHT, Bitmap.Config.ARGB_8888);
-    private Bitmap streaks, shape;
+    /** The light glides from one to the other. Null at first. */
+    private Light before, now;
+    /** How far it is, from 0 to 1. */
+    private float way = 1;
+    private Bitmap shape;
     private int shapes;
     private float unit = 1, radius;
     private Material material;
 
-    /** Takes over what the reflection looks like now. */
-    void show(Reflection reflection) {
-        int height = reflection.getHeight();
-        if (height == 0) {
+    /** A copy of a {@link Reflection}. It never changes, because the GPU may still be drawing it. */
+    static final class Light {
+        final int[] streakPixels, glowPixels;
+        final Bitmap streaks, glow;
+
+        Light(int[] streakPixels, int[] glowPixels) {
+            this.streakPixels = streakPixels;
+            this.glowPixels = glowPixels;
+            streaks = Bitmap.createBitmap(streakPixels, Reflection.WIDTH, streakPixels.length / Reflection.WIDTH, Bitmap.Config.ARGB_8888);
+            glow = Bitmap.createBitmap(glowPixels, Reflection.GLOW_WIDTH, Reflection.GLOW_HEIGHT, Bitmap.Config.ARGB_8888);
+        }
+
+        /** As the shaders mix them, see {@link Material#COMMON}. */
+        static Light between(Light from, Light to, float share) {
+            return new Light(mix(from.streakPixels, to.streakPixels, share), mix(from.glowPixels, to.glowPixels, share));
+        }
+    }
+
+    /**
+     * Changes the light. It has to be the first one or as large as the last one, or it can't glide.
+     *
+     * @param next  see {@link #light}
+     * @param glide whether the light goes there little by little, with {@link #glide}. Working out a reflection for every
+     *              picture of the screen would take too long, but the GPU can mix two of them.
+     */
+    void show(Light next, boolean glide) {
+        if (next == null) {
             return;
         }
-        if (streaks == null || streaks.getHeight() != height) {
-            streaks = Bitmap.createBitmap(Reflection.WIDTH, height, Bitmap.Config.ARGB_8888);
+        boolean canGlide = glide && now != null && now.streakPixels.length == next.streakPixels.length;
+        // From what can be seen now, which may be between two reflections
+        before = !canGlide ? next : way < 1 ? Light.between(before, now, way) : now;
+        now = next;
+        way = canGlide ? 0 : 1;
+    }
+
+    /** What the reflection looks like now, or null if it has no place yet. */
+    static Light light(Reflection reflection) {
+        return reflection.getHeight() == 0 ? null : new Light(reflection.streaks.clone(), reflection.glow.clone());
+    }
+
+    /** @param way from 0 for the light before the last one to 1 for the last one */
+    void glide(float way) {
+        this.way = way;
+    }
+
+    private static int[] mix(int[] from, int[] to, float share) {
+        int[] mixed = new int[from.length];
+        for (int i = 0; i < mixed.length; i++) {
+            mixed[i] = mix(from[i], to[i], share);
         }
-        streaks.setPixels(reflection.streaks, 0, Reflection.WIDTH, 0, 0, Reflection.WIDTH, height);
-        glow.setPixels(reflection.glow, 0, Reflection.GLOW_WIDTH, 0, 0, Reflection.GLOW_WIDTH, Reflection.GLOW_HEIGHT);
+        return mixed;
+    }
+
+    private static int mix(int from, int to, float share) {
+        int color = 0xFF;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int a = from >> shift & 0xFF, b = to >> shift & 0xFF;
+            color = color << 8 | (int) (Math.sqrt(a * a + (b * b - a * a) * share) + .5);
+        }
+        return color;
     }
 
     /**
@@ -80,22 +133,24 @@ final class GlassKeys {
         shapes++;
     }
 
+    /** Has to be drawn before the keys. */
     void drawGround(Canvas canvas) {
-        if (streaks == null) {
+        if (now == null) {
             return;
         }
         if (hasShaders(canvas)) {
+            material.update();
             canvas.drawRect(all, material.ground());
         } else {
             paint.setColor(PLAIN_GROUND);
-            canvas.drawBitmap(streaks, null, all, null);
+            canvas.drawBitmap(now.streaks, null, all, null);
             canvas.drawRect(all, paint);
         }
     }
 
     /** @param strength less than 1 for keys that matter less */
     void drawKey(Canvas canvas, RectF bounds, float strength) {
-        if (streaks != null && shape != null && hasShaders(canvas)) {
+        if (now != null && shape != null && hasShaders(canvas)) {
             canvas.drawRoundRect(bounds, radius, radius, material.key(strength));
             return;
         }
@@ -114,9 +169,13 @@ final class GlassKeys {
 
     /** The color of a key that is held down: the light at its place, bright enough for dark text. */
     int bright(RectF key) {
-        int x = (int) (key.centerX() / Math.max(1, all.width()) * glow.getWidth());
-        int y = (int) (key.centerY() / Math.max(1, all.height()) * glow.getHeight());
-        int color = glow.getPixel(Math.max(0, Math.min(glow.getWidth() - 1, x)), Math.max(0, Math.min(glow.getHeight() - 1, y)));
+        if (now == null) {
+            return PLAIN_BRIGHT;
+        }
+        int width = Reflection.GLOW_WIDTH, height = Reflection.GLOW_HEIGHT;
+        int x = Math.max(0, Math.min(width - 1, (int) (key.centerX() / Math.max(1, all.width()) * width)));
+        int y = Math.max(0, Math.min(height - 1, (int) (key.centerY() / Math.max(1, all.height()) * height)));
+        int color = mix(before.glowPixels[y * width + x], now.glowPixels[y * width + x], way);
         int bright = 0xFF;
         for (int shift = 16; shift >= 0; shift -= 8) {
             bright = bright << 8 | 255 - (255 - (color >> shift & 0xFF)) * 2 / 5;
@@ -132,7 +191,6 @@ final class GlassKeys {
         if (material == null) {
             material = new Material();
         }
-        material.update();
         return true;
     }
 
@@ -197,7 +255,10 @@ final class GlassKeys {
 
         /** Light adds up in linear values. A square root is close enough to sRGB, and cheap. */
         private static final String COMMON = "uniform shader streaks; uniform shader glow; uniform float unit;"
+                + "uniform shader streaksBefore; uniform shader glowBefore; uniform float way;"
                 + "float3 light(float4 c) { return c.rgb * c.rgb; }"
+                + "float3 streaksAt(float2 p) { return mix(light(streaksBefore.eval(p)), light(streaks.eval(p)), way); }"
+                + "float3 glowAt(float2 p) { return mix(light(glowBefore.eval(p)), light(glow.eval(p)), way); }"
                 + "half4 show(float3 c) { return half4(half3(sqrt(clamp(c, 0.0, 1.0))), 1.0); }";
 
         /** The ground is rough and swallows some light. */
@@ -206,7 +267,7 @@ final class GlassKeys {
                 + "float grain(float2 p) { float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);"
                 + "  return mix(mix(random(i), random(i + float2(1, 0)), f.x), mix(random(i + float2(0, 1)), random(i + float2(1, 1)), f.x), f.y); }"
                 + "half4 main(float2 p) {"
-                + "  return show(light(streaks.eval(p)) * 0.78 * (0.84 + 0.32 * grain(p / unit * 2.6))); }";
+                + "  return show(streaksAt(p) * 0.78 * (0.84 + 0.32 * grain(p / unit * 2.6))); }";
 
         private static final String KEY = COMMON + "uniform shader shape; uniform float strength; uniform float2 reach;";
 
@@ -214,29 +275,21 @@ final class GlassKeys {
                 + "half4 main(float2 p) {"
                 + "  float4 s = shape.eval(p);"
                 + "  float2 from = p + (s.xy - 0.5) * reach.x;"
-                + "  float3 c = mix(light(streaks.eval(from)), light(glow.eval(from)), 0.62) * strength;"
-                + "  return show(c + light(glow.eval(p)) * s.z * reach.y + 0.008); }";
+                + "  float3 c = mix(streaksAt(from), glowAt(from), 0.62) * strength;"
+                + "  return show(c + glowAt(p) * s.z * reach.y + 0.008); }";
 
         private final RuntimeShader ground = new RuntimeShader(GROUND), key = new RuntimeShader(GLASS);
         private final Paint groundPaint = new Paint(Paint.ANTI_ALIAS_FLAG), keyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private BitmapShader streakShader, glowShader;
-        private Bitmap shownStreaks;
         private int shownShape = -1;
 
         void update() {
-            if (shownStreaks != streaks) {
-                shownStreaks = streaks;
-                streakShader = shader(streaks);
-            }
-            if (glowShader == null) {
-                glowShader = shader(glow);
-            }
-            fit(streakShader, streaks);
-            fit(glowShader, glow);
             for (RuntimeShader shader : new RuntimeShader[] {ground, key}) {
-                shader.setInputShader("streaks", streakShader);
-                shader.setInputShader("glow", glowShader);
+                shader.setInputShader("streaks", fit(now.streaks));
+                shader.setInputShader("glow", fit(now.glow));
+                shader.setInputShader("streaksBefore", fit(before.streaks));
+                shader.setInputShader("glowBefore", fit(before.glow));
                 shader.setFloatUniform("unit", unit);
+                shader.setFloatUniform("way", way);
             }
             if (shownShape != shapes) {
                 shownShape = shapes;
@@ -260,10 +313,13 @@ final class GlassKeys {
             return shader;
         }
 
-        private void fit(BitmapShader shader, Bitmap bitmap) {
+        /** Enlarged to the whole keyboard. */
+        private BitmapShader fit(Bitmap bitmap) {
+            BitmapShader shader = shader(bitmap);
             Matrix matrix = new Matrix();
             matrix.setScale(all.width() / bitmap.getWidth(), all.height() / bitmap.getHeight());
             shader.setLocalMatrix(matrix);
+            return shader;
         }
 
         Paint ground() {

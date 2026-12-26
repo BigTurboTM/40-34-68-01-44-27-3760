@@ -20,6 +20,7 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 | From the last row down to what the system needs | 10, which is 6.9 mm on a phone |
 | Height of a row | 13.36 |
 | Height of the bar with suggestions | 0.75 of a row |
+| Width of the microphone's place at the right end of the bar | 15 |
 | Corners of a key | 2.1 |
 
 The rows take half of the screen's height at most, and get lower to fit.
@@ -137,9 +138,15 @@ touch feedback turned off.
 
 ## Look
 
-- Frosted glass keys on a dark ground. They bend the light at their edges.
-- One large, soft glow from above, in the wallpaper's two main colors: a strong one left of the middle, and one about half as
-  strong on the right. It doesn't move.
+- The keyboard is a street in the rain, and the keys are tiles of frosted glass on it. They bend the light at their edges.
+- The ground reflects what is above the keyboard: upside down, blurred, drawn out into streaks, and dark between the lights. The
+  streaks show 88 % of the height of what is above. At the top the blur is 4.5 % of that height, and 10 % at the lower edge.
+- What it reflects is one of these:
+  - **The screen**, if the user turned that on. At most 60 pictures a second are worked out, and only while something changes. The light
+    glides from one to the next at the screen's full rate, so it never moves in steps. With battery saver on, there are 10 a second.
+  - **A few street lights** at night otherwise, in the one or two strongest colors of the app's icon, and a dim warm one. If the
+    icon has no colors, they come from the wallpaper. They stand still, and take 500 ms to change with the app.
+- Where an app forbids recording, and where a password is typed, there is nothing to see. The street lights are used there too.
 - The light never gets so bright that white letters are hard to read: 4.5 to 1.
 - A touched key is the light at its place, bright enough for dark text.
 - The font is Inter Medium. Letters are 5.2 units, names of keys 3, symbols above letters 3, suggestions 4.
@@ -170,6 +177,21 @@ so do all words with caps lock. Names are written the way the user writes them.
 **A word is sure** if it has at least 60 % of the chances of all words with this start, and saves two letters or more.
 
 **Nothing is suggested** if something is selected, or if the cursor is in front of a letter or digit.
+
+## Speech to text
+
+- The microphone is at the right end of the bar, where there is one. A tap starts it, and another tap stops it.
+- **Speech is recognized on the device**, never on a server. If the device can't do that, the bar says so. If only the language is
+  missing, the system is asked to download it. The sound is neither kept nor seen by the keyboard.
+- The permission for the microphone is asked for at the first tap.
+- Words are in the field as soon as they are heard, underlined until they are certain.
+- After a pause it goes on. It ends when nothing more is said, or when a key is typed, the cursor goes elsewhere or the keyboard
+  goes away. What was heard so far stays. After the second tap the last words can take up to 3 seconds.
+- A space goes in front if the text needs one. The first letter is a capital where the text field wants it.
+- Spoken words aren't fixed or learned.
+- While it listens, the microphone is dark on a white pill, 11 by 8 units, and the bar says "Listening" in place of suggestions.
+  Nine bars beside that move with the voice, from 1 to 6 units high, at the screen's full rate. In silence they are dots that
+  stay still.
 
 ## Fixes
 

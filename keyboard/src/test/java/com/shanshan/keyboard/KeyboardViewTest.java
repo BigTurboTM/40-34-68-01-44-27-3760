@@ -465,6 +465,51 @@ public class KeyboardViewTest {
         typed("t");
     }
 
+    private static final class Listener implements Microphone {
+        boolean on;
+
+        @Override
+        public boolean isOn() {
+            return on;
+        }
+
+        @Override
+        public float loudness() {
+            return .8f;
+        }
+
+        @Override
+        public void toggle() {
+            on = !on;
+        }
+    }
+
+    @Test
+    public void theMicrophoneIsBesideTheSuggestions() {
+        Listener listener = new Listener();
+        view.setMicrophone(listener);
+        layOut();
+        assertTrue("without the bar there is no place for it", view.boundsOfMicrophone().isEmpty());
+        Words words = new Words("the", "they", "them");
+        view.setSuggestions(words);
+        layOut();
+        RectF button = view.boundsOfMicrophone();
+        assertTrue(view.boundsOfSuggestion("them").right <= button.left);
+        int off = green(draw(), button.centerX() - 40, button.centerY());
+        touch(MotionEvent.ACTION_DOWN, button.centerX(), button.centerY());
+        assertTrue(listener.on);
+        assertTrue("it lights up", green(draw(), button.centerX() - 40, button.centerY()) > off + 100);
+        touch(MotionEvent.ACTION_UP, button.centerX(), button.centerY());
+        assertTrue(listener.on);
+        assertNull(words.chosen);
+        typed();
+        // Just above the letters is still for them
+        touch(MotionEvent.ACTION_DOWN, button.centerX(), button.bottom - 5);
+        touch(MotionEvent.ACTION_UP, button.centerX(), button.bottom - 5);
+        typed("p");
+        assertTrue(listener.on);
+    }
+
     @Test
     public void aSwipeUpOnSpaceTakesTheSureWord() {
         Words words = new Words("keyboard");
@@ -493,6 +538,28 @@ public class KeyboardViewTest {
             assertTrue("a key is lighter than what is around it",
                     green(picture, key.left + 25, key.centerY()) > green(picture, key.left - 5, key.centerY()));
         }
+    }
+
+    private Bitmap draw() {
+        Bitmap picture = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(picture));
+        return picture;
+    }
+
+    @Test
+    public void aPictureLightsTheKeysUntilItIsCleared() {
+        layOut();
+        int before = green(draw(), 540, 10);
+        int[] picture = new int[KeyboardView.PICTURE_WIDTH * KeyboardView.PICTURE_HEIGHT];
+        Arrays.fill(picture, 0xFF20FF20);
+        view.setPicture(picture, 16);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        int lit = green(draw(), 540, 10);
+        assertTrue(lit + " after " + before, lit > before + 30);
+        view.setTint(new Tint(0xFFFF0000, 0xFFFF0000));
+        assertEquals("the picture stays", lit, green(draw(), 540, 10));
+        view.clearPicture();
+        assertTrue(green(draw(), 540, 10) < lit - 30);
     }
 
     private static int green(Bitmap picture, float x, float y) {

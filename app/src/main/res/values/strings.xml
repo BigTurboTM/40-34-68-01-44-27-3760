@@ -32,6 +32,9 @@
 
     <string name="undo">Undo %s</string>
 
+    <string name="setting_screen_light">Light from the screen</string>
+    <string name="setting_screen_light_why">The keys reflect what is above them. Android calls this recording the screen. The keyboard only makes a tiny copy while it is open, and never saves it. When this is off, the light has the colors of the app.</string>
+
     <string name="setting_lift">Keyboard height (room under the space bar)</string>
 
     <string name="enter_go">Go</string>

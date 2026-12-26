@@ -1,6 +1,5 @@
 package com.shanshan.keyboard.app;
 
-import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -16,12 +15,12 @@ import android.view.inputmethod.EditorInfo;
 
 import com.shanshan.keyboard.KeyboardView;
 import com.shanshan.keyboard.Pages;
-import com.shanshan.keyboard.Tint;
 import com.shanshan.keyboard.words.TypingMemory;
 
 /** What Android sees as the keyboard. */
 public final class KeyboardService extends InputMethodService {
-    private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> showLight();
+    private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> this.colors.show();
+    private AppColors colors;
     private TypingMemory memory;
     private FieldWords words;
     private TextKeys keys;
@@ -53,6 +52,11 @@ public final class KeyboardService extends InputMethodService {
                 view.invalidate();
             }
         });
+        colors = new AppColors(this, tint -> {
+            if (view != null) {
+                view.setTint(tint);
+            }
+        });
         WallpaperManager.getInstance(this).addOnColorsChangedListener(onWallpaper, new Handler(Looper.getMainLooper()));
         Settings.of(this).registerOnSharedPreferenceChangeListener(onSetting);
     }
@@ -63,6 +67,7 @@ public final class KeyboardService extends InputMethodService {
         words.finish();
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
+        colors.stop();
         super.onDestroy();
     }
 
@@ -81,7 +86,7 @@ public final class KeyboardService extends InputMethodService {
             leaveRoom(insets);
             return insets;
         });
-        showLight();
+        colors.show();
         return view;
     }
 
@@ -97,19 +102,6 @@ public final class KeyboardService extends InputMethodService {
         }
     }
 
-    private void showLight() {
-        if (view == null) {
-            return;
-        }
-        WallpaperColors colors = WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
-        if (colors == null) {
-            view.setTint(Tint.NONE);
-            return;
-        }
-        int main = colors.getPrimaryColor().toArgb();
-        view.setTint(new Tint(main, colors.getSecondaryColor() == null ? main : colors.getSecondaryColor().toArgb()));
-    }
-
     @Override
     public void onStartInput(EditorInfo field, boolean restarting) {
         super.onStartInput(field, restarting);
@@ -122,6 +114,11 @@ public final class KeyboardService extends InputMethodService {
         SharedPreferences settings = Settings.of(this);
         view.setVibrate(settings.getBoolean(Settings.VIBRATE, true));
         view.setSwipeForSymbols(settings.getBoolean(Settings.SWIPE, true));
+        colors.show(field.packageName);
+        ScreenLight.showOn(view);
+        if (settings.getBoolean(Settings.SCREEN_LIGHT, false)) {
+            ScreenLight.startQuietly(this);
+        }
         if (!restarting) {
             dictation.interrupt();
             // An app can restart the field with every letter, and the page has to stay then
@@ -129,6 +126,8 @@ public final class KeyboardService extends InputMethodService {
         }
         memory.setLearning(settings.getBoolean(Settings.LEARN, true));
         view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
+        view.setMicrophone(FieldWords.areWantedIn(field) ? dictation : null);
+        dictation.setField(field);
         keys.start(field);
     }
 
@@ -156,6 +155,7 @@ public final class KeyboardService extends InputMethodService {
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
         dictation.interrupt();
+        ScreenLight.showOn(null);
         words.finish();
         super.onFinishInputView(finishing);
     }

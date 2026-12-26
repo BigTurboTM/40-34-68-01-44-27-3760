@@ -16,6 +16,8 @@ import android.text.InputType;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
+import com.shanshan.keyboard.Microphone;
+
 import java.util.List;
 import java.util.Locale;
 
@@ -28,7 +30,7 @@ import java.util.Locale;
  * Words are in the field as soon as they are heard, underlined until they are certain. After a pause it goes on listening, until
  * nothing more is said, the microphone is tapped again, or something is typed.
  */
-final class Dictation implements RecognitionListener {
+final class Dictation implements RecognitionListener, Microphone {
     private enum State {
         OFF,
         /** Finding out whether the phone knows the language. */
@@ -42,6 +44,8 @@ final class Dictation implements RecognitionListener {
     private static final int NOTICE_MS = 5000;
     /** How long the last words can take. */
     private static final int LAST_WORDS_MS = 3000;
+    /** In the recognizer's decibels, which Android doesn't define. These are guesses. */
+    private static final float QUIET = 0, LOUD = 10;
     private static final String OPENING = "([{\u201c\u2018/", CLOSING = ".,!?;:)]}\u201d", SENTENCE_ENDS = ".!?";
 
     private final InputMethodService service;
@@ -61,8 +65,9 @@ final class Dictation implements RecognitionListener {
     /** What goes in front of them, and whether they start with a capital. */
     private String space = "";
     private boolean capital;
+    private float loudness;
 
-    /** @param onChange called when it starts or stops listening */
+    /** @param onChange called when it starts or stops listening, or when it gets louder or quieter */
     Dictation(InputMethodService service, FieldWords words, Runnable onChange) {
         this.service = service;
         this.words = words;
@@ -70,13 +75,24 @@ final class Dictation implements RecognitionListener {
         hideNotice = () -> words.setNotice(null);
     }
 
-    /** Whether it is on, as far as the user is concerned. */
-    boolean isOn() {
+    /** Also off while the last words are still to come, because nothing is recorded anymore. */
+    @Override
+    public boolean isOn() {
         return state == State.PREPARING || state == State.LISTENING;
     }
 
-    /** The microphone was tapped. */
-    void toggle(EditorInfo field) {
+    @Override
+    public float loudness() {
+        return loudness;
+    }
+
+    /** The field that has the focus. */
+    void setField(EditorInfo field) {
+        this.field = field;
+    }
+
+    @Override
+    public void toggle() {
         if (state == State.LISTENING) {
             state = State.FINISHING;
             recognizer.stopListening();
@@ -87,7 +103,7 @@ final class Dictation implements RecognitionListener {
             end();
         } else {
             end();
-            start(field);
+            start();
         }
     }
 
@@ -109,8 +125,7 @@ final class Dictation implements RecognitionListener {
         }
     }
 
-    private void start(EditorInfo field) {
-        this.field = field;
+    private void start() {
         handler.removeCallbacks(hideNotice);
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             askForMicrophone();
@@ -211,6 +226,7 @@ final class Dictation implements RecognitionListener {
 
     private void listen() {
         state = State.LISTENING;
+        loudness = 0;
         words.setNotice(service.getString(R.string.speech_listening));
         recognizer.startListening(request(language));
     }
@@ -347,7 +363,11 @@ final class Dictation implements RecognitionListener {
     }
 
     @Override
-    public void onRmsChanged(float loudness) {
+    public void onRmsChanged(float decibels) {
+        if (state == State.LISTENING) {
+            loudness = Math.max(0, Math.min(1, (decibels - QUIET) / (LOUD - QUIET)));
+            onChange.run();
+        }
     }
 
     @Override

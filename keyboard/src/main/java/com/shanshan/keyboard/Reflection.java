@@ -9,19 +9,19 @@ import java.util.Arrays;
  * All of it is soft, so it is worked out at a low resolution and enlarged. Not safe for use on several threads.
  */
 final class Reflection {
-    /** The size that pictures are handed in at. */
-    static final int SOURCE_WIDTH = 96, SOURCE_HEIGHT = 54;
+    /** The size that pictures are handed in at. They get blurred up and down, so few rows are enough. */
+    static final int SOURCE_WIDTH = 96, SOURCE_HEIGHT = 28;
 
     /** The size of the streaks. The height depends on the keyboard. */
     static final int WIDTH = 96;
     private static final int MAX_HEIGHT = 240;
     /** The size of the glow. */
-    static final int GLOW_WIDTH = 32, GLOW_HEIGHT = 48;
+    static final int GLOW_WIDTH = 32, GLOW_HEIGHT = 24;
 
     /** Shares of the picture's height that the light blurs over, next to the picture and at the far end. */
-    private static final float NEAR_BLUR = .065f, FAR_BLUR = .16f, GLOW_BLUR = .2f;
+    private static final float NEAR_BLUR = .045f, FAR_BLUR = .1f, GLOW_BLUR = .15f;
     /** How much of the picture's height the keyboard shows. The glow only comes from its lower part. */
-    private static final float STREAK_REACH = .94f, GLOW_REACH = .75f;
+    private static final float STREAK_REACH = .88f, GLOW_REACH = .8f;
     private static final float GLOW_SIDE_BLUR = .085f;
     /** White letters stay easy to read on light up to this strength: 4.5 to 1. Where there are none, it can be stronger. */
     private static final float LETTER_LIMIT = .17f, CLEAR_LIMIT = .42f;
@@ -65,13 +65,14 @@ final class Reflection {
      * @param unitsHigh its height
      * @param share     the part of the picture's width that is above the keyboard
      * @param clear     the part of the keyboard's height, from the top, that has no letters on it
+     * @return whether that is new, so that the light has to be worked out again
      */
-    void setPlace(float unitsWide, float unitsHigh, float share, float clear) {
-        this.clear = clear;
-        if (unitsWide <= 0 || unitsHigh <= 0
-                || unitsWide == this.unitsWide && unitsHigh == this.unitsHigh && share == this.share) {
-            return;
+    boolean setPlace(float unitsWide, float unitsHigh, float share, float clear) {
+        if (unitsWide <= 0 || unitsHigh <= 0 || unitsWide == this.unitsWide && unitsHigh == this.unitsHigh
+                && share == this.share && clear == this.clear) {
+            return false;
         }
+        this.clear = clear;
         this.unitsWide = unitsWide;
         this.unitsHigh = unitsHigh;
         this.share = share;
@@ -82,7 +83,7 @@ final class Reflection {
         float toPicture = share * SOURCE_WIDTH / unitsWide;
         for (int y = 0; y < height; y++) {
             float down = (y + .5f) / height, v = down * unitsHigh;
-            float strength = 1 + 4 * down, apart = .8f + 2.2f * down;
+            float strength = 1 + 4 * down, apart = .6f + 1.4f * down;
             for (int x = 0; x < WIDTH; x++) {
                 float u = (x + .5f) / WIDTH * unitsWide;
                 float wave = noise(u * .06f, v * .26f) - .5f + .35f * (noise(u * .1f, v * .7f) - .5f);
@@ -90,6 +91,7 @@ final class Reflection {
                 second[y * WIDTH + x] = (wave * strength * .4f + apart) * toPicture;
             }
         }
+        return true;
     }
 
     int getHeight() {
@@ -141,7 +143,7 @@ final class Reflection {
             for (int i = 0; i < 4; i++) {
                 soften(.1f + .5f * down);
             }
-            float strength = 1.5f + (.42f - 1.5f) * (float) Math.pow(down, .7), limit = limit(down);
+            float strength = 1.6f + (.6f - 1.6f) * (float) Math.pow(down, .7), limit = limit(down);
             for (int x = 0; x < WIDTH; x++) {
                 float at = place((x + .5f) / WIDTH);
                 int i = y * WIDTH + x;
@@ -160,7 +162,7 @@ final class Reflection {
         for (int y = 0; y < GLOW_HEIGHT; y++) {
             float down = (y + .5f) / GLOW_HEIGHT;
             gather(1 - down * GLOW_REACH, GLOW_BLUR);
-            float strength = 2.6f + (.3f - 2.6f) * (float) Math.sqrt(down), limit = limit(down);
+            float strength = 2.6f + (.5f - 2.6f) * (float) Math.sqrt(down), limit = limit(down);
             for (int x = 0; x < GLOW_WIDTH; x++) {
                 float at = place((x + .5f) / GLOW_WIDTH), r = 0, g = 0, b = 0, weights = 0;
                 for (int i = -5; i <= 5; i++) {
