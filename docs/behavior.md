@@ -162,12 +162,12 @@ touch feedback turned off.
 ## Look
 
 - The keyboard is a pane of dark frosted glass, and the keys are lighter tiles on it with lit edges.
-- What the app draws behind the keyboard shows through, blurred by 6 % of the screen's narrow side. The system does that for every
+- What the app draws behind the keyboard shows through, blurred by 9 % of the screen's narrow side. The system does that for every
   picture of the screen, and the keyboard never gets to see it. On Android it is the window's background blur, and on Samsung
   phones, where that is off, their own `View.semSetBlurInfo`.
 - Many apps draw nothing there but their background color.
-- The pane is #0A0C10 at 55 %, which is a setting from 10 % to 90 %. Over a white app the letters still have a contrast of 3.5 to 1.
-- A key is white at 12 % at its top, 7.5 % in the middle and 5 % at its bottom. Its edge is .28 units wide, at 52, 13 and 28 %, and
+- The pane is #0A0C10 at 62 %, which is a setting from 10 % to 90 %. Over a white app the letters still have a contrast of 4.5 to 1.
+- A key is white at 12 % at its top, 7.5 % in the middle and 5 % at its bottom. Its edge is .28 units wide, at 44, 10 and 24 %, and
   the inner 1.3 units get up to 8 % more. Keys with a name have three quarters of that.
 - Without the blur, with the battery saver on or where the system reduces transparency, there is a dark color behind the glass in the
   hue of the app's icon, or of the wallpaper if the icon has no colors.

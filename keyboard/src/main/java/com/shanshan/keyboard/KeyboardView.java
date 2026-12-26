@@ -151,7 +151,7 @@ public final class KeyboardView extends View {
     /** Keys with a name instead of a character are a little darker. */
     private static final float KEY = 1, NAMED_KEY = .75f;
     /** How dark the glass is at first, see {@link #setDarkness}. */
-    public static final float DARKNESS = .55f;
+    public static final float DARKNESS = .62f;
 
     private final KeyReceiver receiver;
     private Tint tint = Tint.NONE;

@@ -645,7 +645,7 @@ public class KeyboardViewTest {
         view.draw(canvas);
         RectF key = place("g");
         float light = Color.luminance(picture.getPixel((int) key.left + 25, (int) key.centerY()));
-        assertTrue("contrast " + 1.05f / (light + .05f), 1.05f / (light + .05f) > 3.5f);
+        assertTrue("contrast " + 1.05f / (light + .05f), 1.05f / (light + .05f) > 4.5f);
     }
 
     private static int green(Bitmap picture, float x, float y) {

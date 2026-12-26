@@ -26,7 +26,7 @@ final class Backdrop {
 
     private static final String TAG = "Backdrop";
     /** Of the keyboard's narrow side. */
-    private static final float RADIUS = .06f;
+    private static final float RADIUS = .09f;
     /** Samsung's accessibility setting. */
     private static final String LESS_TRANSPARENCY = "accessibility_reduce_transparency";
 

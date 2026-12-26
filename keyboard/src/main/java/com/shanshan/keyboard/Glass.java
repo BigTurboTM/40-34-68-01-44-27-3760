@@ -22,7 +22,7 @@ final class Glass {
     private final RectF place = new RectF();
     private final Matrix matrix = new Matrix();
     /** Light from above, on something that is 1 high. */
-    private final LinearGradient sheen = light(.05f, 0, 0), body = light(.12f, .075f, .05f), rim = light(.52f, .13f, .28f),
+    private final LinearGradient sheen = light(.05f, 0, 0), body = light(.12f, .075f, .05f), rim = light(.44f, .10f, .24f),
             inner = light(.05f, 0, .08f);
 
     /** Opacities of white at the top, in the middle and at the bottom. */
