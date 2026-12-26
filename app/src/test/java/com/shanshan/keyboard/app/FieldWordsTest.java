@@ -78,12 +78,16 @@ public class FieldWordsTest {
     public void forget() throws InterruptedException {
         memory.setLearning(true);
         words.finish();
-        memory.forget();
-        // It is forgotten on another thread, and the next test has the same memory
-        for (int i = 0; i < 100 && !memory.predict(null, "zorb", false, 3).isEmpty(); i++) {
-            Thread.sleep(20);
+        // It is forgotten on another thread, and the next test has the same memory. This word shows when that is done.
+        for (int i = 0; i < 3; i++) {
+            memory.learn(null, "zorbmarker");
         }
-        Thread.sleep(50);
+        assertTrue(knows("zorbmarker"));
+        memory.forget();
+        for (int i = 0; i < 1000 && knows("zorbmarker"); i++) {
+            Thread.sleep(10);
+        }
+        assertFalse("it takes too long to forget", knows("zorbmarker"));
     }
 
     private void start(int inputType, int options) {
