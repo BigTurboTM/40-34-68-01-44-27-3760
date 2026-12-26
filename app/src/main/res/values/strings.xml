@@ -32,8 +32,11 @@
 
     <string name="undo">Undo %s</string>
 
-    <string name="setting_screen_light">Light from the screen</string>
-    <string name="setting_screen_light_why">The keys reflect what is above them. Android calls this recording the screen. The keyboard only makes a tiny copy while it is open, and never saves it. When this is off, the light has the colors of the app.</string>
+    <string name="setting_darkness">How dark the glass is</string>
+    <string name="glass_why">The app shows through the keyboard, blurred. Android does that by itself, so the keyboard can\'t see your screen. Darker glass is easier to read over a bright app.</string>
+    <string name="glass_battery_saver">The keyboard isn\'t see-through while the battery saver is on.</string>
+    <string name="glass_less_transparency">The keyboard isn\'t see-through, because Android\'s accessibility settings reduce transparency.</string>
+    <string name="glass_not_offered">The keyboard isn\'t see-through, because this phone doesn\'t offer the blur to it. (%s)</string>
 
     <string name="setting_lift">Keyboard height (room under the space bar)</string>
 

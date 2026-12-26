@@ -149,12 +149,9 @@ public final class KeyboardView extends View {
     /** New suggestions can be read at once, because they change with every letter. */
     private static final float NEW_WORD_OPACITY = .45f;
     /** Keys with a name instead of a character are a little darker. */
-    private static final float KEY = 1.05f, NAMED_KEY = .85f;
-
-    /** The size of a picture for {@link #setPicture}. */
-    public static final int PICTURE_WIDTH = Reflection.SOURCE_WIDTH, PICTURE_HEIGHT = Reflection.SOURCE_HEIGHT;
-    /** How long the light takes to change its colors with the app. */
-    private static final int NEW_TINT_MS = 500;
+    private static final float KEY = 1, NAMED_KEY = .75f;
+    /** How dark the glass is at first, see {@link #setDarkness}. */
+    public static final float DARKNESS = .62f;
 
     private final KeyReceiver receiver;
     private Tint tint = Tint.NONE;
@@ -196,14 +193,9 @@ public final class KeyboardView extends View {
     /** The loudness that is shown, which follows the real one smoothly, and when that was. */
     private float loudness;
     private long loudnessTime;
-    private final GlassKeys glass = new GlassKeys();
-    /** Guards itself, because pictures come on another thread. */
-    private final Reflection light = new Reflection();
-    /** The light comes from {@link #setPicture} and not from the tint. */
-    private volatile boolean hasPicture;
-    /** The light is on its way to the last picture since then, and takes this long. */
-    private long glideStart;
-    private int glideMs = 1;
+    private final Glass glass = new Glass();
+    private boolean seeThrough;
+    private float darkness = DARKNESS;
 
     private final SparseArray<Finger> fingers = new SparseArray<>();
     /** A key whose finger is gone already, or null. */
@@ -218,7 +210,6 @@ public final class KeyboardView extends View {
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(getResources().getFont(R.font.inter_medium));
         line.setStyle(Paint.Style.STROKE);
-        light.follow(tint.picture(), 1);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             // Motion that looks slow makes the whole phone seem slow. It only counts while something moves.
             setRequestedFrameRate(REQUESTED_FRAME_RATE_CATEGORY_HIGH);
@@ -264,61 +255,28 @@ public final class KeyboardView extends View {
         }
     }
 
+    /** The color behind the glass while nothing can be seen through it. */
     public void setTint(Tint tint) {
-        if (tint.equals(this.tint)) {
-            return;
-        }
-        this.tint = tint;
-        synchronized (light) {
-            if (!hasPicture) {
-                light.follow(tint.picture(), 1);
-                light.render();
-                show(GlassKeys.light(light), NEW_TINT_MS);
-            }
+        if (!tint.equals(this.tint)) {
+            this.tint = tint;
+            invalidate();
         }
     }
 
-    /** Goes back to the colors of the tint. */
-    public void clearPicture() {
-        synchronized (light) {
-            if (hasPicture) {
-                hasPicture = false;
-                light.follow(tint.picture(), 1);
-                light.render();
-                show(GlassKeys.light(light), NEW_TINT_MS);
-            }
+    /** @param seeThrough whether the window lets the app behind it through, and something blurs it */
+    public void setSeeThrough(boolean seeThrough) {
+        if (seeThrough != this.seeThrough) {
+            this.seeThrough = seeThrough;
+            invalidate();
         }
     }
 
-    /**
-     * Lights the keys with what is above them. Can be called on any thread, and works the light out on that one.
-     *
-     * @param picture opaque ARGB, {@link #PICTURE_WIDTH} by {@link #PICTURE_HEIGHT}
-     * @param ms      how long the light takes to get there: the time until the next picture, so that it never stops
-     */
-    public void setPicture(int[] picture, int ms) {
-        synchronized (light) {
-            boolean first = !hasPicture;
-            hasPicture = true;
-            if (light.follow(picture, 1) || first) {
-                light.render();
-                GlassKeys.Light next = GlassKeys.light(light);
-                handler.post(() -> {
-                    // Unless the picture was cleared in the meantime
-                    if (hasPicture) {
-                        show(next, first ? NEW_TINT_MS : ms);
-                    }
-                });
-            }
+    /** @param darkness of the glass, from 0 to 1. More makes the letters easier to read over a bright app. */
+    public void setDarkness(float darkness) {
+        if (darkness != this.darkness) {
+            this.darkness = darkness;
+            invalidate();
         }
-    }
-
-    /** It doesn't glide while nobody sees it. */
-    private void show(GlassKeys.Light next, int ms) {
-        glass.show(next, isShown() && ValueAnimator.areAnimatorsEnabled());
-        glideStart = SystemClock.uptimeMillis();
-        glideMs = ms;
-        invalidate();
     }
 
     /** Shows the keys for a text field, starting with the first page. */
@@ -477,13 +435,6 @@ public final class KeyboardView extends View {
             top += height + gap;
         }
         placeAim();
-        glass.place(getWidth(), getHeight(), keyBounds, u, KEY_RADIUS * u);
-        synchronized (light) {
-            if (light.setPlace(getWidth() / u, getHeight() / u, 1, 0)) {
-                light.render();
-                glass.show(GlassKeys.light(light), false);
-            }
-        }
         // A swipe from the screen's edge would go back, and take the letter from a thumb that lands there
         setSystemGestureExclusionRects(Collections.singletonList(
                 new Rect(0, (int) keyBounds.get(0).top, getWidth(), (int) Math.ceil(bottom))));
@@ -515,14 +466,11 @@ public final class KeyboardView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         long now = SystemClock.uptimeMillis();
-        float glide = Math.min(1, (float) (now - glideStart) / glideMs);
-        glass.glide(glide);
-        canvas.drawColor(tint.panel);
-        glass.drawGround(canvas);
+        glass.drawPane(canvas, getWidth(), getHeight(), darkness, seeThrough ? 0 : tint.panel);
         drawKeys(canvas, now);
         drawSuggestions(canvas, now);
         boolean isWaving = drawMicrophone(canvas, now);
-        if (motion.isMoving(now) || glide < 1 || isWaving) {
+        if (motion.isMoving(now) || isWaving) {
             postInvalidateOnAnimation();
         }
     }
@@ -548,7 +496,7 @@ public final class KeyboardView extends View {
             slot.grown = motion.grown(slot.key, now);
             slot.away = awayBy(slot, pulled, u, now);
             if (slot.isStill()) {
-                glass.drawKey(canvas, slot.bounds, slot.key.isNamed() ? NAMED_KEY : KEY);
+                glass.drawKey(canvas, slot.bounds, KEY_RADIUS * u, u, slot.key.isNamed() ? NAMED_KEY : KEY);
             }
         }
         Suggestions.Suggestion sure = sureWord();
@@ -569,11 +517,11 @@ public final class KeyboardView extends View {
                 canvas.translate(0, slot.away);
                 canvas.scale(size, size, slot.bounds.centerX(), slot.bounds.centerY());
                 if (lit < 1) {
-                    glass.drawKey(canvas, slot.bounds, slot.key.isNamed() ? NAMED_KEY : KEY);
+                    glass.drawKey(canvas, slot.bounds, KEY_RADIUS * u, u, slot.key.isNamed() ? NAMED_KEY : KEY);
                 }
             }
             if (lit > 0) {
-                fill.setColor(fade(glass.bright(slot.bounds), lit));
+                fill.setColor(fade(Glass.BRIGHT, lit));
                 canvas.drawRoundRect(slot.bounds, KEY_RADIUS * u, KEY_RADIUS * u, fill);
             }
             canvas.translate(0, (1 - shown) * PAGE_RISE * u);

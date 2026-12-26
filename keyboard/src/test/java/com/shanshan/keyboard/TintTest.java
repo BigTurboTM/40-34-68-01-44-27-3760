@@ -22,27 +22,19 @@ public class TintTest {
         return pixels;
     }
 
-    /** The brightest place of the light in a column, from 0 to 1. */
-    private static int light(Tint tint, float x) {
-        int[] picture = tint.picture();
-        return picture[(int) (.82f * Reflection.SOURCE_HEIGHT) * Reflection.SOURCE_WIDTH + (int) (x * Reflection.SOURCE_WIDTH)];
-    }
-
     private static int channel(int color, int shift) {
         return color >> shift & 0xFF;
     }
 
     @Test
     public void aSmallLogoOnWhiteGivesItsColor() {
-        int color = light(Tint.ofIcon(icon(GREEN, 200)), .19f);
-        assertTrue(channel(color, 8) > channel(color, 16) + 40 && channel(color, 8) > channel(color, 0) + 40);
+        int color = Tint.ofIcon(icon(GREEN, 200)).panel;
+        assertTrue(channel(color, 8) > channel(color, 16) && channel(color, 8) > channel(color, 0));
     }
 
     @Test
-    public void twoColorsGiveTwoLights() {
-        Tint tint = Tint.ofIcon(icon(BLUE, 900, RED, 400));
-        assertTrue(channel(light(tint, .19f), 0) > channel(light(tint, .19f), 16));
-        assertTrue(channel(light(tint, .69f), 16) > channel(light(tint, .69f), 0));
+    public void theStrongestOfTwoColorsCounts() {
+        assertEquals(Tint.ofIcon(icon(BLUE, 900)), Tint.ofIcon(icon(BLUE, 900, RED, 400)));
     }
 
     @Test
@@ -55,6 +47,6 @@ public class TintTest {
 
     @Test
     public void theSameColorsAreTheSameTint() {
-        assertEquals(new Tint(BLUE, RED), new Tint(BLUE, RED));
+        assertEquals(new Tint(BLUE), new Tint(BLUE));
     }
 }

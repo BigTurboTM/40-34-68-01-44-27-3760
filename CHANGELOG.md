@@ -2,6 +2,12 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.11
+
+- **See-through.** The keyboard is dark frosted glass, and what the app draws behind it shows through. The system does the blur. How
+  dark the glass is has a setting.
+- **No rainy street, no light from the screen.** The street lights and the screen recording are gone, with their permissions.
+
 ## 0.2.10
 
 - **No globe key.** It changed to another keyboard when it was touched by mistake. The space bar has its place.
