@@ -17,6 +17,8 @@ import com.shanshan.keyboard.KeyboardView;
 import com.shanshan.keyboard.Pages;
 import com.shanshan.keyboard.words.TypingMemory;
 
+import java.util.concurrent.Executor;
+
 /** What Android sees as the keyboard. */
 public final class KeyboardService extends InputMethodService {
     private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> this.colors.show();
@@ -28,6 +30,7 @@ public final class KeyboardService extends InputMethodService {
     private Dictation dictation;
     private Clipboard clipboard;
     private Bar bar;
+    private FieldSpeech speech;
     private KeyboardView view;
     /** So that the keyboard follows the sliders in the settings. Android only keeps a weak reference to it. */
     private final SharedPreferences.OnSharedPreferenceChangeListener onSetting = (settings, name) -> {
@@ -41,12 +44,14 @@ public final class KeyboardService extends InputMethodService {
     public void onCreate() {
         super.onCreate();
         memory = TypingMemory.get(this);
-        words = new FieldWords(this, memory, TypingMemory.newWorker(), () -> {
+        Executor worker = TypingMemory.newWorker();
+        words = new FieldWords(this, memory, worker, () -> {
             if (view != null && words.areWanted()) {
                 view.showSuggestions();
             }
         });
-        dictation = new Dictation(this, words, () -> {
+        speech = new FieldSpeech(this, memory, words, worker);
+        dictation = new Dictation(this, words, speech, () -> {
             if (view != null) {
                 view.invalidate();
             }
@@ -82,6 +87,7 @@ public final class KeyboardService extends InputMethodService {
     @Override
     public void onDestroy() {
         dictation.interrupt();
+        speech.finish();
         words.finish();
         clipboard.stop();
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
@@ -140,6 +146,7 @@ public final class KeyboardService extends InputMethodService {
         backdrop.update();
         if (!restarting) {
             dictation.interrupt();
+            speech.finish();
             // An app can restart the field with every letter, and the page has to stay then
             view.setPages(pagesFor(field));
             clipboard.start(field);
@@ -178,6 +185,7 @@ public final class KeyboardService extends InputMethodService {
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
         dictation.interrupt();
+        speech.finish();
         words.finish();
         super.onFinishInputView(finishing);
     }
@@ -187,6 +195,7 @@ public final class KeyboardService extends InputMethodService {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, composingStart, composingEnd);
         keys.cursorMoved();
         dictation.cursorMoved(newStart, newEnd, composingStart, composingEnd);
+        speech.changed();
         if (isInputViewShown()) {
             words.changed();
         }

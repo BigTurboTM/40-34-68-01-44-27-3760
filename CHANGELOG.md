@@ -2,10 +2,17 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
-## 0.2.14
+## 0.2.15
 
 - **Paste from the bar.** What was copied in the last 5 minutes can be pasted with the middle suggestion, also images where the text
   field takes them. It is gone once something is typed. `Suggestions.all` can have empty places now, which are null.
+
+## 0.2.14
+
+- **Speech to text goes on.** It no longer stops at the first pause, or when the system's recognizer gives up. It stops after 20
+  seconds without a word, or with a tap. If the recognizer keeps failing, the bar shows the system's error number.
+- **It learns from corrections.** When a spoken word is corrected to one that sounds alike, twice, the right word is written from
+  then on where it fits. The class is `keyboard/src/main/java/com/shanshan/keyboard/words/HeardWords.java`.
 
 ## 0.2.13
 

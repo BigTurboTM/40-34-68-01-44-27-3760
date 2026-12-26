@@ -1,0 +1,134 @@
+package com.shanshan.keyboard.words;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.IOException;
+import java.util.List;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class HeardWordsTest {
+    private final HeardWords heard = new HeardWords();
+    private TestWords words;
+
+    @Before
+    public void load() throws IOException {
+        words = new TestWords();
+    }
+
+    private static String corrections(String written, String before, String field) {
+        return HeardWords.corrections(written, before, field).toString();
+    }
+
+    private void correct(String spoken, String now) {
+        heard.learn(spoken, spoken, "", now);
+    }
+
+    private void writes(String expected, String spoken) {
+        assertEquals(expected, heard.fix(spoken, List.of(), words.predictor));
+    }
+
+    @Test
+    public void findsWhatWasCorrected() {
+        assertEquals("[]", corrections("call me later", "", "call me later"));
+        assertEquals("[shaun > shan]", corrections("tell shaun I'm late", "", "tell Shan I'm late"));
+        assertEquals("[cooper netties > kubernetes]", corrections("the cooper netties cluster", "", "the kubernetes cluster"));
+        assertEquals("[moon light > moonlight]", corrections("open moon light", "", "open moonlight"));
+        assertEquals("[everyday > every day]", corrections("I run everyday", "", "I run every day"));
+        assertEquals("[jason > json, sequel > sql]",
+                corrections("send jason to the sequel server", "", "send json to the sql server"));
+    }
+
+    @Test
+    public void theTextAroundItCanChange() {
+        assertEquals("[shaun > shan]", corrections("shaun is late", "well, ", "Oh well, shan is late, and I am too"));
+        assertEquals("[shaun > shan]", corrections("I saw shaun", "", "I saw shan yesterday at the station"));
+        assertEquals("[shaun > shan]", corrections("shaun", "I like ", "I like shan"));
+        assertEquals("[shaun > shan]", corrections("shaun", "", "shan"));
+    }
+
+    @Test
+    public void aChangeOfMindIsNoCorrection() {
+        assertEquals("[]", corrections("see you at home", "", "see you at work"));
+        assertEquals("[]", corrections("see you at home", "", "see you"));
+        assertEquals("[]", corrections("see you at home tomorrow", "", "see you at home tom"));
+        assertEquals("[]", corrections("see you at home", "", "something else entirely was written here"));
+        assertEquals("[]", corrections("shaun", "I like ", "never mind"));
+        assertEquals("[]", corrections("see you", "", ""));
+    }
+
+    @Test
+    public void learnsFromTheSecondTime() {
+        correct("tell shaun hi", "tell shan hi");
+        writes("where is shaun", "where is shaun");
+        correct("shaun is late", "shan is late");
+        writes("where is shan", "where is shaun");
+        writes("shan, come here", "shaun, come here");
+        writes("I'm shan", "I'm shaun");
+    }
+
+    @Test
+    public void learnsSeveralWords() {
+        for (int i = 0; i < 2; i++) {
+            correct("the cooper netties cluster", "the kubernetes cluster");
+        }
+        writes("start kubernetes, please", "start cooper netties, please");
+        writes("start cooper, netties", "start cooper, netties");
+        writes("cooper is here", "cooper is here");
+    }
+
+    @Test
+    public void commonWordsNeedToFit() {
+        for (int i = 0; i < 3; i++) {
+            correct("I like there house", "I like their house");
+            correct("shall is here", "shan is here");
+        }
+        writes("over there", "over there");
+        writes("we shall see", "we shall see");
+    }
+
+    @Test
+    public void unlearnsWhatIsChangedBack() {
+        for (int i = 0; i < 2; i++) {
+            correct("tell shaun hi", "tell shan hi");
+        }
+        heard.learn("ask shaun", "ask shan", "", "ask shaun");
+        writes("ask shaun", "ask shaun");
+    }
+
+    @Test
+    public void prefersAGuessWithAnOwnWord() {
+        words.learn("hi shan", "hi shan", "hi shan", "ask shan");
+        assertEquals("ask shan", choose("ask shaun", "ask sean", "ask shan"));
+        assertEquals("we shall see", choose("we shall see", "we shan see"));
+        assertEquals("ask shaun", choose("ask shaun", "ask sean"));
+        assertEquals("hello", choose("hello", "ask shan"));
+    }
+
+    private String choose(String... guesses) {
+        return HeardWords.choose(List.of(guesses), List.of(), words.learned::contains, words.predictor);
+    }
+
+    @Test
+    public void savesAndForgets() throws JSONException {
+        correct("tell shaun hi", "tell shan hi");
+        assertFalse("it may be a secret", heard.toJson().toString().contains("shan"));
+        HeardWords again = new HeardWords();
+        again.read(new JSONObject(heard.toJson().toString()));
+        again.learn("tell shaun hi", "tell shaun hi", "", "tell shan hi");
+        heard.read(new JSONObject(again.toJson().toString()));
+        writes("ask shan", "ask shaun");
+        assertEquals(List.of("shan"), heard.hints());
+        heard.forget();
+        writes("ask shaun", "ask shaun");
+    }
+}

@@ -50,7 +50,9 @@ public class DictationTest {
     private Service service;
     private Field field;
     private FieldWords words;
+    private TypingMemory memory;
     private Dictation dictation;
+    private FieldSpeech speech;
     private final EditorInfo info = new EditorInfo();
 
     @Before
@@ -60,7 +62,9 @@ public class DictationTest {
         service.field = field = new Field(service);
         shadowOf(service.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO);
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true);
-        words = new FieldWords(service, TypingMemory.get(service), task -> { }, () -> { });
+        memory = TypingMemory.get(service);
+        memory.load();
+        words = new FieldWords(service, memory, task -> { }, () -> { });
         words.setCapitals(new FieldWords.Capitals() {
             @Override
             public boolean isShiftActive() {
@@ -78,7 +82,8 @@ public class DictationTest {
         });
         info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
         words.start(info, false);
-        dictation = new Dictation(service, words, () -> { });
+        speech = new FieldSpeech(service, memory, words, Runnable::run);
+        dictation = new Dictation(service, words, speech, () -> { });
     }
 
     private ShadowSpeechRecognizer recognizer() {
@@ -96,9 +101,9 @@ public class DictationTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
-    private static Bundle said(String text) {
+    private static Bundle said(String... guesses) {
         Bundle results = new Bundle();
-        results.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, new ArrayList<>(List.of(text)));
+        results.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, new ArrayList<>(List.of(guesses)));
         return results;
     }
 
@@ -146,14 +151,142 @@ public class DictationTest {
         shows("I am late order me a coffee please");
     }
 
+    private void waits(int ms) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+    }
+
     @Test
-    public void silenceEndsIt() {
+    public void onlyALongSilenceEndsIt() {
         start("en-US");
-        understands("hello");
-        recognizer().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH);
+        hears("hello");
+        for (int i = 0; i < 3; i++) {
+            recognizer().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH);
+            waits(5000);
+            assertTrue(dictation.isOn());
+            recognizer().triggerOnReadyForSpeech(new Bundle());
+        }
+        assertFalse(isUncertain());
+        hears("again");
+        shows("hello again");
+        waits(Dictation.SILENCE_MS - 1000);
+        assertTrue(dictation.isOn());
+        waits(2000);
         assertFalse(dictation.isOn());
         assertNull(words.notice());
-        shows("hello");
+        shows("hello again");
+    }
+
+    @Test
+    public void goesOnWhenTheRecognizerGivesUp() {
+        start("en-US");
+        for (int error : new int[] {SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT,
+                SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_AUDIO}) {
+            hears("one");
+            recognizer().triggerOnError(error);
+            assertTrue(dictation.isOn());
+            assertFalse(isUncertain());
+            waits(3000);
+            assertEquals("Listening", words.notice());
+        }
+        understands("two");
+        shows("one one one one two");
+        understands("");
+        assertTrue(dictation.isOn());
+    }
+
+    @Test
+    public void saysWhenItNeverWorks() {
+        start("en-US");
+        for (int i = 0; i < 6; i++) {
+            assertTrue(dictation.isOn());
+            recognizer().triggerOnError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY);
+            waits(2000);
+        }
+        assertFalse(dictation.isOn());
+        assertEquals("That didn't work. Tap to try again. (8)", words.notice());
+    }
+
+    @Test
+    public void asksForLessWhenItFails() {
+        start("en-US");
+        assertTrue(recognizer().getLastRecognizerIntent().hasExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION));
+        for (int i = 0; i < 2; i++) {
+            recognizer().triggerOnError(SpeechRecognizer.ERROR_CLIENT);
+            waits(1000);
+        }
+        assertFalse(recognizer().getLastRecognizerIntent().hasExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION));
+    }
+
+    @Test
+    public void tapWhileItStartsAgainStopsIt() {
+        start("en-US");
+        recognizer().triggerOnError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY);
+        dictation.toggle();
+        waits(5000);
+        assertFalse(dictation.isOn());
+        assertNull(words.notice());
+    }
+
+    @Test
+    public void writesInSegments() {
+        start("en-US");
+        hears("see");
+        dictation.onSegmentResults(said("see you"));
+        shows("see you");
+        assertFalse(isUncertain());
+        dictation.onSegmentResults(said("tomorrow"));
+        dictation.onEndOfSegmentedSession();
+        waits(1000);
+        assertTrue(dictation.isOn());
+        dictation.toggle();
+        dictation.onSegmentResults(said("bye"));
+        dictation.onEndOfSegmentedSession();
+        shows("see you tomorrow bye");
+        assertNull(words.notice());
+    }
+
+    @Test
+    public void learnsFromCorrections() {
+        start("en-US");
+        dictation.interrupt();
+        for (int i = 0; i < 2; i++) {
+            field.text.clear();
+            dictation.toggle();
+            understands("tell shaun I'm late");
+            dictation.toggle();
+            recognizer().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH);
+            waits(1000);
+            int at = field.text.toString().indexOf("shaun");
+            field.text.replace(at, at + 5, "Shan");
+            speech.changed();
+            waits(1000);
+            // Sent
+            field.text.clear();
+            speech.changed();
+            waits(1000);
+        }
+        dictation.toggle();
+        hears("where is shaun");
+        shows("where is shan");
+        understands("where is shaun");
+        shows("where is shan");
+        assertEquals(List.of("shan"), memory.speechHints());
+        memory.forget();
+    }
+
+    @Test
+    public void learnsNothingInPrivate() {
+        info.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        words.start(info, false);
+        for (int i = 0; i < 3; i++) {
+            field.text.clear();
+            speech.wrote("ask niamh", "ask niamh", "");
+            write("ask neeve");
+            speech.changed();
+            waits(1000);
+            speech.finish();
+        }
+        assertEquals("ask niamh", speech.understand(List.of("ask niamh"), ""));
     }
 
     @Test
@@ -219,7 +352,7 @@ public class DictationTest {
         shows("");
         understands("...");
         shows("");
-        assertFalse(dictation.isOn());
+        assertTrue(dictation.isOn());
     }
 
     @Test
@@ -255,8 +388,10 @@ public class DictationTest {
         dictation.toggle();
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
         assertFalse(dictation.isOn());
-        assertEquals(service.getString(R.string.speech_failed), words.notice());
+        assertEquals("That didn't work. Tap to try again. (0)", words.notice());
         interruptAndStart();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
+        assertTrue("another one may be better", dictation.isOn());
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
         assertFalse("it never said that it is ready", dictation.isOn());
         interruptAndStart();
@@ -267,7 +402,7 @@ public class DictationTest {
 
     private void interruptAndStart() {
         dictation.interrupt();
-        dictation = new Dictation(service, words, () -> { });
+        dictation = new Dictation(service, words, speech, () -> { });
         start("en-US");
     }
 
