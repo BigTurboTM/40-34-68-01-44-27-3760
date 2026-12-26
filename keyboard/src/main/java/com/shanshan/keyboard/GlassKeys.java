@@ -110,7 +110,7 @@ final class GlassKeys {
         for (RectF key : keys) {
             block.union(key);
         }
-        boolean same = shape != null && keys.size() == drawn.size() && this.unit == unit;
+        boolean same = keys.size() == drawn.size() && this.unit == unit;
         for (int i = 0; same && i < drawn.size(); i++) {
             RectF key = keys.get(i), before = drawn.get(i);
             // Keys that only moved together keep their shape. The keyboard moves with every step of a zoom.
@@ -129,8 +129,9 @@ final class GlassKeys {
             place.offset(-block.left, -block.top);
             drawn.add(place);
         }
-        renderShape();
-        shapes++;
+        // It takes a while, and there can be more changes before the keys are drawn: a keyboard that opens gets its page, its bar
+        // and its size one after the other
+        shape = null;
     }
 
     /** Has to be drawn before the keys. */
@@ -139,6 +140,10 @@ final class GlassKeys {
             return;
         }
         if (hasShaders(canvas)) {
+            if (shape == null && !drawn.isEmpty()) {
+                renderShape();
+                shapes++;
+            }
             material.update();
             canvas.drawRect(all, material.ground());
         } else {
