@@ -106,18 +106,17 @@ final class Motion {
      * A finger that is on a key moved.
      *
      * @param way    how far from where it landed, as a share of the key's height. Down is positive.
-     * @param up     whether the swipe goes up
      * @param swipe  how far the swipe is, from 0 to 1
      * @param enough whether it is far enough
      */
-    void pull(Key key, float way, boolean up, float swipe, boolean enough, long now) {
+    void pull(Key key, float way, float swipe, boolean enough, long now) {
         Pull pull = pulls.get(key);
         if (pull == null || pull.end != HELD) {
             pull = new Pull();
             pulls.put(key, pull);
         }
         float far = FARTHEST * (float) (1 - Math.exp(-Math.abs(way) / FARTHEST));
-        pull.way = !on ? 0 : Math.signum(way) * far * (way < 0 == up ? 1 : WRONG_WAY);
+        pull.way = !on ? 0 : Math.signum(way) * far * (way >= 0 ? 1 : WRONG_WAY);
         pull.swipe = swipe;
         if (pull.enough != enough) {
             pull.enough = enough;

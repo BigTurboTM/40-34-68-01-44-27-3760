@@ -77,7 +77,7 @@ public class KeyboardViewTest {
 
     private static final class Words implements Suggestions {
         final List<Suggestion> all = new ArrayList<>();
-        Suggestion sure, chosen, dismissed;
+        Suggestion chosen, dismissed;
 
         Words(String... labels) {
             for (String label : labels) {
@@ -88,11 +88,6 @@ public class KeyboardViewTest {
         @Override
         public List<Suggestion> all() {
             return all;
-        }
-
-        @Override
-        public Suggestion sure() {
-            return sure;
         }
 
         @Override
@@ -436,7 +431,6 @@ public class KeyboardViewTest {
     @Test
     public void leavingTheAppTypesNothing() {
         Words words = new Words("keyboard");
-        words.sure = words.all.get(0);
         view.setSuggestions(words);
         layOut();
         for (String name : new String[] {"Space", ".", "Enter", "123"}) {
@@ -587,23 +581,20 @@ public class KeyboardViewTest {
     }
 
     @Test
-    public void aSwipeUpOnSpaceTakesTheSureWord() {
+    public void aSwipeUpOnSpaceTakesNoWord() {
         Words words = new Words("keyboard");
-        words.sure = words.all.get(0);
         view.setSuggestions(words);
         layOut();
-        swipe("Space", 0, -.5f);
+        swipe("Space", 0, -.3f);
         typed(" ");
-        assertNull(words.chosen);
         swipe("Space", 0, -.6f);
         typed();
-        assertEquals("keyboard", words.chosen.label);
+        assertNull(words.chosen);
     }
 
     @Test
     public void everyPageDraws() {
         Words words = new Words("the", "they", "them");
-        words.sure = words.all.get(0);
         view.setSuggestions(words);
         for (Pages pages : new Pages[] {Pages.text(), Pages.number(), Pages.phone(), Pages.date()}) {
             view.setPages(pages);

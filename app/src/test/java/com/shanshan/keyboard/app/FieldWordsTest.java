@@ -3,7 +3,6 @@ package com.shanshan.keyboard.app;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -79,12 +78,16 @@ public class FieldWordsTest {
     public void forget() throws InterruptedException {
         memory.setLearning(true);
         words.finish();
-        memory.forget();
-        // It is forgotten on another thread, and the next test has the same memory
-        for (int i = 0; i < 100 && !memory.predict(null, "zorb", false, 3).words.isEmpty(); i++) {
-            Thread.sleep(20);
+        // It is forgotten on another thread, and the next test has the same memory. This word shows when that is done.
+        for (int i = 0; i < 3; i++) {
+            memory.learn(null, "zorbmarker");
         }
-        Thread.sleep(50);
+        assertTrue(knows("zorbmarker"));
+        memory.forget();
+        for (int i = 0; i < 1000 && knows("zorbmarker"); i++) {
+            Thread.sleep(10);
+        }
+        assertFalse("it takes too long to forget", knows("zorbmarker"));
     }
 
     private void start(int inputType, int options) {
@@ -155,7 +158,6 @@ public class FieldWordsTest {
         assertEquals(3, bar().size());
         type("happy birt");
         assertEquals("birthday", bar().get(0));
-        assertEquals("birthday", words.sure().label);
         choose("birthday");
         shows("happy birthday ");
         type("to");
@@ -279,7 +281,7 @@ public class FieldWordsTest {
     }
 
     private boolean knows(String word) {
-        return !memory.predict(null, word.substring(0, word.length() - 1), false, 3).words.isEmpty();
+        return !memory.predict(null, word.substring(0, word.length() - 1), false, 3).isEmpty();
     }
 
     @Test
@@ -310,6 +312,28 @@ public class FieldWordsTest {
         assertFalse(knows("zorblax"));
     }
 
+    /** Most words can come from the bar, so they have to count like typed ones. */
+    @Test
+    public void wordsFromTheBarAreLearned() {
+        start(MESSAGE, 0);
+        type("purple ");
+        assertFalse(bar().toString(), bar().contains("birthday"));
+        field.text.clear();
+        for (int i = 0; i < 4; i++) {
+            start(MESSAGE, 0);
+            type("purple birt");
+            choose("birthday");
+            shows("purple birthday ");
+            send("");
+        }
+        start(MESSAGE, 0);
+        type("purple ");
+        assertTrue(bar().toString(), bar().contains("birthday"));
+        // Without typing a letter of it
+        choose("birthday");
+        shows("purple birthday ");
+    }
+
     @Test
     public void nothingIsLearnedWhereItMustNot() {
         for (int i = 0; i < 4; i++) {
@@ -320,7 +344,6 @@ public class FieldWordsTest {
                 start(LOWER | type, 0);
                 type("ask zorblax dont ");
                 assertEquals(0, bar().size());
-                assertNull(words.sure());
                 shows("ask zorblax dont ");
                 field.text.clear();
             }

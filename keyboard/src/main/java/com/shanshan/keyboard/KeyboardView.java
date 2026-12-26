@@ -54,10 +54,9 @@ public final class KeyboardView extends View {
     /** How long a letter stays down that was typed as the finger lifted. Games look for keys once per frame. */
     private static final int SHORTEST_PRESS_MS = 40;
     /**
-     * How far a swipe goes for the symbol, as a share of the key's height, and up for the word on the space bar. Thumbs roll
-     * a millimeter or two while they tap. A word by mistake costs more than a symbol.
+     * How far a swipe goes for the symbol, as a share of the key's height. Thumbs roll a millimeter or two while they tap.
      */
-    private static final float SWIPE_SHARE = .42f, WORD_SWIPE_SHARE = .55f;
+    private static final float SWIPE_SHARE = .42f;
     /** A finger that moved this share of the key's height up or down doesn't rest anymore. */
     private static final float LEFT_SHARE = .2f;
     /** The first part of the way does nothing yet. */
@@ -103,9 +102,7 @@ public final class KeyboardView extends View {
         final boolean below;
         /** The letter isn't typed yet, because this can become a swipe. */
         boolean waiting;
-        /** The word that a swipe up takes instead, or null. */
-        Suggestions.Suggestion word;
-        /** How far the swipe is, from 0 to 1 for the symbol or the word. */
+        /** How far the swipe is, from 0 to 1 for the symbol. */
         float swipe;
         /** The swipe is far enough. */
         boolean enough;
@@ -131,8 +128,6 @@ public final class KeyboardView extends View {
     /** In units, like all sizes here. */
     private static final float CHARACTER_TEXT = 5.2f, NAME_TEXT = 3f, SYMBOL_TEXT = 3f, SUGGESTION_TEXT = 4f, KEY_RADIUS = 2.1f;
     private static final float SUGGESTION_OPACITY = .8f, DIVIDER_OPACITY = .2f;
-    /** The arrow over the word on the space bar. */
-    private static final float ARROW_WIDTH = 2.2f, ARROW_HEIGHT = .9f, ARROW_LINE = .3f;
     /** The place of the microphone at the end of the bar, and the light behind it while it listens. */
     private static final float MICROPHONE_WIDTH = 15, MICROPHONE_LIGHT_WIDTH = 11, MICROPHONE_LIGHT_HEIGHT = 8;
     /** The bars that move with the voice: how many there are on each side of the middle one, and how far apart. */
@@ -142,7 +137,7 @@ public final class KeyboardView extends View {
     private static final float WAVE_MS = 70, STILL = .01f;
     /** How much larger a key gets that is held down, and how far words and letters move as they come in. */
     private static final float GROWTH = .07f, WORD_RISE = 1.4f, PAGE_RISE = 2.4f, TAKEN_RISE = 12;
-    /** How much larger the symbol or word gets once the swipe is far enough. */
+    /** How much larger the symbol gets once the swipe is far enough. */
     private static final float ENOUGH_GROWTH = .3f;
     /** A key that is pulled takes the ones around it along, by this share and up to this many units away. */
     private static final float DRAG = .28f, DRAG_REACH = 14;
@@ -160,7 +155,7 @@ public final class KeyboardView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final Motion motion = new Motion(ValueAnimator.areAnimatorsEnabled(), Suggestions.MAX + 1);
+    private final Motion motion = new Motion(ValueAnimator.areAnimatorsEnabled(), Suggestions.MAX);
     /** The keys that were there before the last change between letters and symbols, and stayed. */
     private final Set<Key> stayed = new HashSet<>();
     private final KeyTap keyTap;
@@ -352,17 +347,6 @@ public final class KeyboardView extends View {
         return null;
     }
 
-    /** The word on the space bar, or null. */
-    private Suggestions.Suggestion sureWord() {
-        for (int i = 0; i < fingers.size(); i++) {
-            if (fingers.valueAt(i).word != null) {
-                // It stays under the finger
-                return fingers.valueAt(i).word;
-            }
-        }
-        return suggestions == null ? null : suggestions.sure();
-    }
-
     // Places
 
     /** One hundredth of the narrow side of the screen, so that everything scales with it. */
@@ -480,7 +464,7 @@ public final class KeyboardView extends View {
         for (Slot slot : slots) {
             Finger finger = waitingOn(slot.key);
             if (finger != null) {
-                motion.pull(slot.key, finger.way, finger.word != null, finger.swipe, finger.enough, now);
+                motion.pull(slot.key, finger.way, finger.swipe, finger.enough, now);
             } else {
                 motion.endPull(slot.key, now);
             }
@@ -498,10 +482,6 @@ public final class KeyboardView extends View {
             if (slot.isStill()) {
                 glass.drawKey(canvas, slot.bounds, KEY_RADIUS * u, u, slot.key.isNamed() ? NAMED_KEY : KEY);
             }
-        }
-        Suggestions.Suggestion sure = sureWord();
-        if (sure == null) {
-            motion.noWord(Suggestions.MAX);
         }
         // Over the others, because they are a little larger or not at their place
         List<Slot> order = new ArrayList<>(slots);
@@ -534,10 +514,6 @@ public final class KeyboardView extends View {
                 drawWithSymbol(canvas, label, symbol.label, slot.bounds, ink,
                         fade(Tint.mix(tint.soft, Tint.INK_ON_WHITE, darkInk), shown), motion.swipe(slot.key, now),
                         motion.enough(slot.key, now), u);
-            } else if (slot.key == Key.SPACE && sure != null) {
-                drawSureWord(canvas, sure.label, slot.bounds, ink, fade(Tint.mix(tint.soft, Tint.INK_ON_WHITE, darkInk),
-                        shown * newWordOpacity(motion.word(Suggestions.MAX, sure.label, now))),
-                        motion.swipe(slot.key, now), motion.enough(slot.key, now), u);
             } else {
                 drawLabel(canvas, label, slot.bounds, ink, (slot.key.isNamed() ? NAME_TEXT : CHARACTER_TEXT) * u);
             }
@@ -685,20 +661,6 @@ public final class KeyboardView extends View {
     /** @param shown how far the word has come in */
     private static float newWordOpacity(float shown) {
         return NEW_WORD_OPACITY + (1 - NEW_WORD_OPACITY) * shown;
-    }
-
-    /** A swipe up takes the word, so an arrow points there. */
-    private void drawSureWord(Canvas canvas, String word, RectF bounds, int ink, int quietInk, float swipe,
-                              float enough, float u) {
-        RectF place = new RectF(bounds);
-        place.offset(0, (.1f - .4f * swipe) * bounds.height());
-        drawLabel(canvas, word, place, swipe > 0 ? ink : quietInk, SUGGESTION_TEXT * (1 + ENOUGH_GROWTH * enough) * u);
-        fill.setColor(fade(quietInk, Math.min(1, 1 - swipe)));
-        fill.setStrokeWidth(ARROW_LINE * u);
-        fill.setStrokeCap(Paint.Cap.ROUND);
-        float x = bounds.centerX(), y = bounds.top + .2f * bounds.height() - swipe * bounds.height() / 4;
-        canvas.drawLine(x - ARROW_WIDTH / 2 * u, y, x, y - ARROW_HEIGHT * u, fill);
-        canvas.drawLine(x, y - ARROW_HEIGHT * u, x + ARROW_WIDTH / 2 * u, y, fill);
     }
 
     private static int fade(int color, float opacity) {
@@ -850,10 +812,7 @@ public final class KeyboardView extends View {
             turnTo(key);
             return;
         }
-        if (key == Key.SPACE) {
-            finger.word = sureWord();
-        }
-        if (finger.word != null || symbolOf(key) != null || isInLastRow(key)) {
+        if (symbolOf(key) != null || isInLastRow(key)) {
             finger.waiting = true;
             finger.later = () -> {
                 if (finger.swipe == 0 && !finger.left) {
@@ -879,7 +838,6 @@ public final class KeyboardView extends View {
     /** Presses a key and keeps it down as long as the finger stays. */
     private void type(Finger finger, Key key, int repeatDelay) {
         finger.waiting = false;
-        finger.word = null;
         cancelLater(finger);
         letGo();
         if (aim != null && key == finger.key && key.isLetter()) {
@@ -901,7 +859,7 @@ public final class KeyboardView extends View {
         invalidate();
     }
 
-    /** Types the letter, or the symbol or word if the swipe got far enough. */
+    /** Types the letter, or the symbol if the swipe got far enough. */
     private void typeWaiting(Finger finger) {
         if (finger.below) {
             tap();
@@ -916,14 +874,9 @@ public final class KeyboardView extends View {
             }
             return;
         }
-        RectF bounds = boundsOf(finger.key);
-        if (finger.enough && finger.word != null) {
-            motion.forgetSwipe(finger.key);
-            choose(finger.word, bounds.centerX(), bounds.top);
-            return;
-        }
         Key key = finger.enough ? finger.key.swiped() : finger.key;
         if (finger.enough) {
+            RectF bounds = boundsOf(finger.key);
             long now = SystemClock.uptimeMillis();
             motion.take(key.label, false, bounds.centerX(),
                     bounds.centerY() + motion.way(finger.key, now) * bounds.height(), now);
@@ -948,7 +901,7 @@ public final class KeyboardView extends View {
         if (!finger.waiting || bounds == null) {
             return true;
         }
-        if (finger.word == null && isInLastRow(finger.key) && finger.startY - y > SWIPE_SHARE * bounds.height()) {
+        if (isInLastRow(finger.key) && finger.startY - y > SWIPE_SHARE * bounds.height()) {
             cancelLater(finger);
             fingers.remove(id);
             return false;
@@ -957,14 +910,14 @@ public final class KeyboardView extends View {
             return true;
         }
         finger.left = Math.abs(y - finger.startY) > LEFT_SHARE * bounds.height();
-        if (finger.word == null && symbolOf(finger.key) == null) {
+        if (symbolOf(finger.key) == null) {
             return true;
         }
         finger.way = (y - finger.startY) / bounds.height();
-        float way = finger.word != null ? -finger.way : finger.way, swipe = 0;
-        if (way > Math.abs(x - finger.startX) / bounds.height()) {
-            float far = finger.word != null ? WORD_SWIPE_SHARE : SWIPE_SHARE, start = SWIPE_START * far;
-            swipe = Math.max(0, Math.min(1, (way - start) / (far - start)));
+        float swipe = 0;
+        if (finger.way > Math.abs(x - finger.startX) / bounds.height()) {
+            float start = SWIPE_START * SWIPE_SHARE;
+            swipe = Math.max(0, Math.min(1, (finger.way - start) / (SWIPE_SHARE - start)));
         }
         finger.swipe = swipe;
         if (!finger.enough && swipe == 1) {

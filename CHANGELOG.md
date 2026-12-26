@@ -2,6 +2,11 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.13
+
+- **No word on the space bar.** Words are taken from the bar above the keys, so the space bar only types a space, and swiping up on it
+  types nothing. `Suggestions.sure` and `WordPredictor.Guesses` are gone.
+
 ## 0.2.12
 
 - **Spoken text has no grammar added.** Only the word "I" gets a capital, and only apostrophes and commas are written.

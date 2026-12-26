@@ -21,21 +21,6 @@ public final class WordPredictor {
     private static final Set<String> NAMES = new HashSet<>(Arrays.asList("monday", "tuesday", "wednesday", "thursday",
             "friday", "saturday", "sunday", "january", "february", "april", "june", "july", "september", "october",
             "november", "december", "english", "american"));
-    /** A word that is at least this likely can be offered in a place of its own, if it saves this many letters. */
-    private static final double SURE = 0.6;
-    private static final int MIN_LETTERS_SAVED = 2;
-
-    public static final class Guesses {
-        /** The likeliest first. */
-        public final List<String> words;
-        /** Whether the first one is probably right. */
-        public final boolean isSure;
-
-        private Guesses(List<String> words, boolean isSure) {
-            this.words = words;
-            this.isSure = isSure;
-        }
-    }
 
     private final WordModel model;
     private final LearnedWords learned;
@@ -119,14 +104,15 @@ public final class WordPredictor {
     }
 
     /**
+     * The likeliest words come first.
+     *
      * @param before  the words before it in this sentence, oldest first, or null if they aren't known
      * @param start   the letters of the word so far, or nothing for the next word
      * @param capital whether the next word starts with a capital, if there are no letters yet
      */
-    Guesses predict(List<String> before, String start, boolean capital, int limit) {
+    List<String> predict(List<String> before, String start, boolean capital, int limit) {
         String prefix = start.toLowerCase(Locale.ROOT);
         List<String> result = new ArrayList<>();
-        boolean sure = false;
         synchronized (learned) {
             Place place = new Place(before);
             Map<String, Double> chances = new HashMap<>();
@@ -158,14 +144,6 @@ public final class WordPredictor {
                     }
                 }
             }
-            // Of all words, or of those with this start
-            double all = 1;
-            if (!prefix.isEmpty()) {
-                all = 0;
-                for (double chance : chances.values()) {
-                    all += chance;
-                }
-            }
             chances.remove(prefix);
 
             while (result.size() < limit && !chances.isEmpty()) {
@@ -178,9 +156,6 @@ public final class WordPredictor {
                     }
                 }
                 chances.remove(best);
-                if (result.isEmpty()) {
-                    sure = bestChance >= SURE * all && best.length() - prefix.length() >= MIN_LETTERS_SAVED;
-                }
                 result.add(best);
             }
         }
@@ -194,7 +169,7 @@ public final class WordPredictor {
             }
             result.set(i, allUpperCase ? word.toUpperCase(Locale.ROOT) : word);
         }
-        return new Guesses(result, sure);
+        return result;
     }
 
     /** How likely words are after these ones, as natural logarithms. */
