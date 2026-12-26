@@ -548,6 +548,51 @@ public class KeyboardViewTest {
         typed("t");
     }
 
+    private static final class Listener implements Microphone {
+        boolean on;
+
+        @Override
+        public boolean isOn() {
+            return on;
+        }
+
+        @Override
+        public float loudness() {
+            return .8f;
+        }
+
+        @Override
+        public void toggle() {
+            on = !on;
+        }
+    }
+
+    @Test
+    public void theMicrophoneIsBesideTheSuggestions() {
+        Listener listener = new Listener();
+        view.setMicrophone(listener);
+        layOut();
+        assertTrue("without the bar there is no place for it", view.boundsOfMicrophone().isEmpty());
+        Words words = new Words("the", "they", "them");
+        view.setSuggestions(words);
+        layOut();
+        RectF button = view.boundsOfMicrophone();
+        assertTrue(view.boundsOfSuggestion("them").right <= button.left);
+        int off = green(draw(), button.centerX() - 40, button.centerY());
+        touch(MotionEvent.ACTION_DOWN, button.centerX(), button.centerY());
+        assertTrue(listener.on);
+        assertTrue("it lights up", green(draw(), button.centerX() - 40, button.centerY()) > off + 100);
+        touch(MotionEvent.ACTION_UP, button.centerX(), button.centerY());
+        assertTrue(listener.on);
+        assertNull(words.chosen);
+        typed();
+        // Just above the letters is still for them
+        touch(MotionEvent.ACTION_DOWN, button.centerX(), button.bottom - 5);
+        touch(MotionEvent.ACTION_UP, button.centerX(), button.bottom - 5);
+        typed("p");
+        assertTrue(listener.on);
+    }
+
     @Test
     public void aSwipeUpOnSpaceTakesTheSureWord() {
         Words words = new Words("keyboard");

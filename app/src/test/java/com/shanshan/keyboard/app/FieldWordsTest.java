@@ -71,7 +71,7 @@ public class FieldWordsTest {
             return null;
         }).when(service).sendDownUpKeyEvents(anyInt());
         words = new FieldWords(service, memory, Runnable::run, () -> { });
-        keys = new TextKeys(service, words, () -> { });
+        keys = new TextKeys(service, words, () -> { }, () -> { });
         start(MESSAGE, 0);
     }
 

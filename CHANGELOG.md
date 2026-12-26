@@ -2,6 +2,11 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.8
+
+- **Speech to text.** A microphone at the right end of the bar writes what is said. Android's recognizer on the phone does the
+  listening, so the app still has no access to the internet. It asks for the microphone at the first use.
+
 ## 0.2.7
 
 - **Taps between two letters** type the likelier one, going by the word so far and by where the thumbs usually land for each letter.

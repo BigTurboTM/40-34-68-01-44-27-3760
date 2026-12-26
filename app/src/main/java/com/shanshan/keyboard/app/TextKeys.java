@@ -44,7 +44,7 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
 
     private final InputMethodService service;
     private final FieldWords words;
-    private final Runnable onChange;
+    private final Runnable beforeTyping, onChange;
     private EditorInfo field = new EditorInfo();
 
     private Shift shift = Shift.OFF;
@@ -54,11 +54,15 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     private boolean shiftRefused;
     private boolean switched;
 
-    /** @param onChange called when the keys have to be drawn again */
-    TextKeys(InputMethodService service, FieldWords words, Runnable onChange) {
+    /**
+     * @param beforeTyping called before a key changes the field
+     * @param onChange     called when the keys have to be drawn again
+     */
+    TextKeys(InputMethodService service, FieldWords words, Runnable beforeTyping, Runnable onChange) {
         this.service = service;
         this.words = words;
         words.setCapitals(this);
+        this.beforeTyping = beforeTyping;
         this.onChange = onChange;
     }
 
@@ -193,6 +197,7 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     }
 
     private void type(Key key) {
+        beforeTyping.run();
         InputConnection text = service.getCurrentInputConnection();
         if (text == null) {
             return;

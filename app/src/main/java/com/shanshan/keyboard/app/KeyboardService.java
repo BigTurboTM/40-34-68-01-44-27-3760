@@ -24,6 +24,7 @@ public final class KeyboardService extends InputMethodService {
     private TypingMemory memory;
     private FieldWords words;
     private TextKeys keys;
+    private Dictation dictation;
     private KeyboardView view;
     /** So that the keyboard moves with the slider in the settings. Android only keeps a weak reference to it. */
     private final SharedPreferences.OnSharedPreferenceChangeListener onSetting = (settings, name) -> {
@@ -41,8 +42,13 @@ public final class KeyboardService extends InputMethodService {
                 view.showSuggestions();
             }
         });
+        dictation = new Dictation(this, words, () -> {
+            if (view != null) {
+                view.invalidate();
+            }
+        });
         memory.aim().setLanguage(words);
-        keys = new TextKeys(this, words, () -> {
+        keys = new TextKeys(this, words, dictation::interrupt, () -> {
             if (view != null) {
                 view.invalidate();
             }
@@ -58,6 +64,7 @@ public final class KeyboardService extends InputMethodService {
 
     @Override
     public void onDestroy() {
+        dictation.interrupt();
         words.finish();
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
@@ -114,11 +121,14 @@ public final class KeyboardService extends InputMethodService {
             ScreenLight.startQuietly(this);
         }
         if (!restarting) {
+            dictation.interrupt();
             // An app can restart the field with every letter, and the page has to stay then
             view.setPages(pagesFor(field, shouldOfferSwitchingToNextInputMethod()));
         }
         memory.setLearning(settings.getBoolean(Settings.LEARN, true));
         view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
+        view.setMicrophone(FieldWords.areWantedIn(field) ? dictation : null);
+        dictation.setField(field);
         // Passwords are typed with care, and nothing is known about their letters
         view.setAim(FieldWords.areWantedIn(field) ? memory.aim() : null);
         keys.start(field);
@@ -147,6 +157,7 @@ public final class KeyboardService extends InputMethodService {
     @Override
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
+        dictation.interrupt();
         ScreenLight.showOn(null);
         words.finish();
         super.onFinishInputView(finishing);
@@ -156,6 +167,7 @@ public final class KeyboardService extends InputMethodService {
     public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int composingStart, int composingEnd) {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, composingStart, composingEnd);
         keys.cursorMoved();
+        dictation.cursorMoved(newStart, newEnd, composingStart, composingEnd);
         if (isInputViewShown()) {
             words.changed();
         }

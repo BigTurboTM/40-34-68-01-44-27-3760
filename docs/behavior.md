@@ -21,6 +21,7 @@ narrow side of the screen. All sizes are in units, so that everything scales tog
 | From the last row down to what the system needs | 10, which is 6.9 mm on a phone |
 | Height of a row | 13.36 |
 | Height of the bar with suggestions | 0.75 of a row |
+| Width of the microphone's place at the right end of the bar | 15 |
 | Corners of a key | 2.1 |
 
 The rows take half of the screen's height at most, and get lower to fit.
@@ -197,6 +198,21 @@ so do all words with caps lock. Names are written the way the user writes them.
 **A word is sure** if it has at least 60 % of the chances of all words with this start, and saves two letters or more.
 
 **Nothing is suggested** if something is selected, or if the cursor is in front of a letter or digit.
+
+## Speech to text
+
+- The microphone is at the right end of the bar, where there is one. A tap starts it, and another tap stops it.
+- **Speech is recognized on the device**, never on a server. If the device can't do that, the bar says so. If only the language is
+  missing, the system is asked to download it. The sound is neither kept nor seen by the keyboard.
+- The permission for the microphone is asked for at the first tap.
+- Words are in the field as soon as they are heard, underlined until they are certain.
+- After a pause it goes on. It ends when nothing more is said, or when a key is typed, the cursor goes elsewhere or the keyboard
+  goes away. What was heard so far stays. After the second tap the last words can take up to 3 seconds.
+- A space goes in front if the text needs one. The first letter is a capital where the text field wants it.
+- Spoken words aren't fixed or learned.
+- While it listens, the microphone is dark on a white pill, 11 by 8 units, and the bar says "Listening" in place of suggestions.
+  Nine bars beside that move with the voice, from 1 to 6 units high, at the screen's full rate. In silence they are dots that
+  stay still.
 
 ## Fixes
 
