@@ -2,6 +2,11 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.14
+
+- **Paste from the bar.** What was copied in the last 5 minutes can be pasted with the middle suggestion, also images where the text
+  field takes them. It is gone once something is typed. `Suggestions.all` can have empty places now, which are null.
+
 ## 0.2.13
 
 - **No word on the space bar.** Words are taken from the bar above the keys, so the space bar only types a space, and swiping up on it

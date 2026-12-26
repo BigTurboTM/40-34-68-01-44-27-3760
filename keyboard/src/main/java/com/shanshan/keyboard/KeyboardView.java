@@ -128,6 +128,10 @@ public final class KeyboardView extends View {
     /** In units, like all sizes here. */
     private static final float CHARACTER_TEXT = 5.2f, NAME_TEXT = 3f, SYMBOL_TEXT = 3f, SUGGESTION_TEXT = 4f, KEY_RADIUS = 2.1f;
     private static final float SUGGESTION_OPACITY = .8f, DIVIDER_OPACITY = .2f;
+    /** The sign in front of what can be pasted. */
+    private static final float CLIPBOARD_WIDTH = 2.8f, CLIPBOARD_HEIGHT = 3.6f, CLIPBOARD_GAP = 1.2f;
+    /** Longer labels are made smaller, to take this much of their place. */
+    private static final float LABEL_SHARE = .92f;
     /** The place of the microphone at the end of the bar, and the light behind it while it listens. */
     private static final float MICROPHONE_WIDTH = 15, MICROPHONE_LIGHT_WIDTH = 11, MICROPHONE_LIGHT_HEIGHT = 8;
     /** The bars that move with the voice: how many there are on each side of the middle one, and how far apart. */
@@ -319,13 +323,14 @@ public final class KeyboardView extends View {
     /** The suggestion that this place in the bar belongs to, or -1. */
     private int suggestionAt(float x) {
         int at = (int) ((x - barBounds.left) / barBounds.width() * Suggestions.MAX);
-        return at < suggestionBounds.size() ? at : -1;
+        return at < suggestionBounds.size() && suggestions.all().get(at) != null ? at : -1;
     }
 
     /** Where a suggestion is, or null if it isn't shown. */
     RectF boundsOfSuggestion(String label) {
         for (int i = 0; i < suggestionBounds.size(); i++) {
-            if (suggestions.all().get(i).label.equals(label)) {
+            Suggestions.Suggestion suggestion = suggestions.all().get(i);
+            if (suggestion != null && suggestion.label.equals(label)) {
                 return suggestionBounds.get(i);
             }
         }
@@ -547,12 +552,20 @@ public final class KeyboardView extends View {
                 canvas.drawRect(bounds.left - .1f * u, bounds.top + .25f * bounds.height(), bounds.left + .1f * u,
                         bounds.bottom - .25f * bounds.height(), fill);
             }
+            if (suggestion == null) {
+                motion.noWord(i);
+                continue;
+            }
             boolean active = suggestion.isSame(touched) || suggestions.isWaiting(suggestion);
             float shown = motion.word(i, suggestion.label, now);
             RectF place = new RectF(bounds);
             place.offset(0, (1 - shown) * WORD_RISE * u);
-            drawLabel(canvas, suggestion.label, place, active ? Tint.INK
-                    : fade(tint.soft, SUGGESTION_OPACITY * newWordOpacity(shown)), SUGGESTION_TEXT * u);
+            int color = active ? Tint.INK : fade(tint.soft, SUGGESTION_OPACITY * newWordOpacity(shown));
+            if (suggestion instanceof Suggestions.Paste) {
+                drawPaste(canvas, suggestion.label, place, color, u);
+            } else {
+                drawLabel(canvas, suggestion.label, place, color, SUGGESTION_TEXT * u);
+            }
         }
         if (suggestions.notice() != null) {
             RectF place = new RectF(barBounds);
@@ -562,6 +575,26 @@ public final class KeyboardView extends View {
             }
             drawLabel(canvas, suggestions.notice(), place, tint.soft, SUGGESTION_TEXT * u);
         }
+    }
+
+    /** With a clipboard in front. */
+    private void drawPaste(Canvas canvas, String label, RectF bounds, int color, float u) {
+        text.setTextSize(SUGGESTION_TEXT * u);
+        float sign = (CLIPBOARD_WIDTH + CLIPBOARD_GAP) * u, width = text.measureText(label);
+        float widest = bounds.width() * LABEL_SHARE - sign;
+        if (width > widest) {
+            text.setTextSize(SUGGESTION_TEXT * u * widest / width);
+            width = widest;
+        }
+        float left = bounds.centerX() - (sign + width) / 2, right = left + CLIPBOARD_WIDTH * u, x = (left + right) / 2;
+        float top = bounds.centerY() - CLIPBOARD_HEIGHT / 2 * u, bottom = top + CLIPBOARD_HEIGHT * u;
+        line.setColor(color);
+        line.setStrokeWidth(.4f * u);
+        canvas.drawRoundRect(left, top, right, bottom, .6f * u, .6f * u, line);
+        fill.setColor(color);
+        canvas.drawRoundRect(x - .8f * u, top - .5f * u, x + .8f * u, top + .6f * u, .3f * u, .3f * u, fill);
+        text.setColor(color);
+        canvas.drawText(label, left + sign + width / 2, bounds.centerY() - (text.ascent() + text.descent()) / 2, text);
     }
 
     /** @return whether something moves */
@@ -670,7 +703,7 @@ public final class KeyboardView extends View {
     private void drawLabel(Canvas canvas, String label, RectF bounds, int color, float size) {
         text.setColor(color);
         text.setTextSize(size);
-        float widest = bounds.width() * 0.92f, width = text.measureText(label);
+        float widest = bounds.width() * LABEL_SHARE, width = text.measureText(label);
         if (width > widest) {
             text.setTextSize(size * widest / width);
         }

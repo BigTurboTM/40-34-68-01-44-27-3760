@@ -200,6 +200,19 @@ so do all words with caps lock. Names are written the way the user writes them.
 
 **Nothing is suggested** if something is selected, or if the cursor is in front of a letter or digit.
 
+## Pasting
+
+- What was copied in the last 5 minutes takes the middle place in the bar: "Paste", or "Paste image", with a small clipboard in
+  front. The words that would be in the first two places are beside it.
+- **It goes away once something is typed or a word is taken.** Words are often taken one after the other, and none of those taps
+  must paste. It comes back in another field, when the keyboard is opened again, and when something else is copied.
+- Once it was pasted or swiped away, it isn't offered again until something is copied.
+- Images are only offered in fields that say they take that type. The app gets the image itself, not a copy.
+- Text is pasted without its formatting, in place of the selection. It isn't fixed or learned.
+- Until it is tapped, the keyboard only looks at the time and the type of what was copied. The content is never kept or shown.
+
+The 5 minutes are a guess.
+
 ## Speech to text
 
 - The microphone is at the right end of the bar, where there is one. A tap starts it, and another tap stops it.

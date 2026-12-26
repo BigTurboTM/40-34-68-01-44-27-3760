@@ -32,6 +32,11 @@
 
     <string name="undo">Undo %s</string>
 
+    <string name="paste">Paste</string>
+    <string name="paste_image">Paste image</string>
+    <!-- For the app that gets it -->
+    <string name="pasted_image">Pasted image</string>
+
     <string name="setting_darkness">How dark the glass is</string>
     <string name="glass_why">The app shows through the keyboard, blurred. Android does that by itself, so the keyboard can\'t see your screen. Darker glass is easier to read over a bright app.</string>
     <string name="glass_battery_saver">The keyboard isn\'t see-through while the battery saver is on.</string>
