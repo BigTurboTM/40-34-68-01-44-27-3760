@@ -18,12 +18,17 @@ public class SpokenTextTest {
     }
 
     @Test
-    public void onlyApostrophesAndCommasStay() {
-        becomes("hi, can't you come", "Hi, can\u2019t you come?");
+    public void onlyApostrophesCommasAndQuestionMarksStay() {
+        becomes("hi, can't you come?", "Hi, can\u2019t you come?");
         becomes("no way he said stop now", "No way! He said: \u201cStop (now)\u201d;");
         becomes("a well known place we like", "A well-known place \u2014 we like\u2026");
-        becomes("wait what", "Wait...what?");
+        becomes("wait what?", "Wait...what?");
         becomes("yes, no", "Yes \u2014, no");
+        becomes("he said why? and left", "He said: \u201cWhy?\u201d and left.");
+        becomes("really? yes", "Really?! Yes!");
+        becomes("should I? or bob, or you?", "Should I? Or Bob, or you?");
+        becomes("at 7 pm? or 10:30?", "At 7 p.m.? Or 10:30?");
+        becomes("is it example.com?", "Is it example.com?");
         becomes("", "...");
         becomes("", "?");
     }

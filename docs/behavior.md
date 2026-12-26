@@ -229,8 +229,13 @@ The 5 minutes are a guess.
   space goes in front of a mark that ends something, such as a comma or a closing bracket. Straight quotes and dashes only get one
   if there is a space or nothing before the cursor.
 - **No grammar is added.** Everything is lowercase, names and the start of a sentence too, except the word "I", also in "I'm".
-  Apostrophes and commas are the only punctuation. Dashes and dots between words become a space. Marks inside a number (10:30,
+  Apostrophes, commas and question marks are the only punctuation. Dashes and dots between words become a space. Marks inside a number (10:30,
   3.5) or an address (example.com) stay.
+- **Question marks** come from the model, which goes by the words and the voice. On recordings of 100 questions that were read out it
+  wrote 92, and on 321 statements 2. At the end of an utterance the mark is only written once the words are certain, because the model
+  often takes the end of what it has heard so far for the end of a question. It is left out there if a mark follows the cursor, or if
+  a word follows and the text before the cursor is an unfinished sentence. A pause of 0.7 seconds within a question can put a mark
+  there.
 - A small second model tells voices from other sounds. An utterance begins 0.4 seconds before the voice does, and ends after a pause
   of 0.7 seconds. After 12 seconds a pause of 0.2 is enough, and after 20 seconds it ends in any case.
 - The utterance is written down again every 0.4 seconds or as often as the phone manages, and one last time when it ends. Only then

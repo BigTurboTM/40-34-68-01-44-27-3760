@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * Takes out the grammar that the recognizer adds to what was said. Only the word "I" keeps its capital, and only apostrophes and
- * commas stay. Marks that belong to a number or an address aren't grammar, so they stay as well.
+ * commas stay, and question marks behind a word. Marks that belong to a number or an address aren't grammar, so they stay as well.
  */
 final class SpokenText {
     private static final String MARKS = ".!?;:\"\u201c\u201d\u201e\u00ab\u00bb()\\[\\]{}\u00bf\u00a1";
@@ -21,8 +21,10 @@ final class SpokenText {
     private static final String NOT_IN_NUMBER = "(?!(?<=\\d.)\\d|(?<=^[.\\-])\\d)";
     private static final Pattern MARK = Pattern.compile("[" + MARKS + "]" + NOT_IN_NUMBER);
     private static final Pattern DASH = Pattern.compile("[" + DASHES + "]" + NOT_IN_NUMBER);
+    /** Behind a word, with whatever other marks around it. */
+    private static final Pattern QUESTION = Pattern.compile("\\?[" + MARKS + DASHES + "]*,?$");
     /** Also in I'm and I'll. */
-    private static final Pattern LONE_I = Pattern.compile("(?<!\\S)i(?=[\\s,']|$)");
+    private static final Pattern LONE_I = Pattern.compile("(?<!\\S)i(?=[\\s,'?]|$)");
 
     private SpokenText() {
     }
@@ -35,6 +37,9 @@ final class SpokenText {
             String kept = ADDRESS.matcher(word).find()
                     ? AROUND.matcher(word).replaceAll("")
                     : DASH.matcher(MARK.matcher(word).replaceAll("")).replaceAll(" ").trim();
+            if (!kept.isEmpty() && !kept.equals(",") && QUESTION.matcher(word).find()) {
+                kept = (kept.endsWith(",") ? kept.substring(0, kept.length() - 1) : kept) + "?";
+            }
             if (!kept.isEmpty()) {
                 plain.append(plain.length() == 0 || kept.equals(",") ? "" : " ").append(kept);
             }

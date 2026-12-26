@@ -54,6 +54,8 @@ final class Dictation implements Microphone {
     /** They do too, unless there is a space in front of them. */
     private static final String EITHER = "\"'-*_~`\u2010\u2011\u2012\u2013\u2014\u2015";
 
+    private static final String ENDING_SENTENCE = ".!?\u2026", ENDING = ENDING_SENTENCE + ",;:";
+
     private final InputMethodService service;
     private final FieldWords words;
     private final FieldSpeech speech;
@@ -239,6 +241,9 @@ final class Dictation implements Microphone {
             lookAround(to);
         }
         String text = speech.understand(plain, certainties, before);
+        if (text.endsWith("?") && !(certain && canEndQuestion())) {
+            text = text.substring(0, text.length() - 1);
+        }
         String written = text.isEmpty() ? "" : (text.startsWith(",") ? "" : space) + text + spaceAfter;
         raw = String.join(" ", plain);
         if (certain) {
@@ -251,6 +256,17 @@ final class Dictation implements Microphone {
             to.setComposingText(written, 1);
             heard = written;
         }
+    }
+
+    /**
+     * Whether a question can end behind the cursor. Someone who adds words within a sentence often sounds as if it ended there, but
+     * it goes on.
+     */
+    private boolean canEndQuestion() {
+        String next = after.trim(), last = before.trim();
+        boolean goesOn = !next.isEmpty() && (Character.isLetterOrDigit(next.codePointAt(0)) || ENDING.indexOf(next.charAt(0)) >= 0);
+        boolean isNew = last.isEmpty() || before.endsWith("\n") || ENDING_SENTENCE.indexOf(last.charAt(last.length() - 1)) >= 0;
+        return !goesOn || isNew && Character.isLetterOrDigit(next.codePointAt(0));
     }
 
     private void lookAround(InputConnection to) {
