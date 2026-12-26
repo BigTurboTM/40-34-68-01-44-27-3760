@@ -70,14 +70,22 @@
             style="@style/Quiet"
             android:text="@string/forget" />
 
-        <Switch
-            android:id="@+id/screen_light"
+        <TextView
             style="@style/Setting"
-            android:text="@string/setting_screen_light" />
+            android:gravity="center_vertical"
+            android:labelFor="@id/darkness"
+            android:text="@string/setting_darkness" />
+
+        <SeekBar
+            android:id="@+id/darkness"
+            style="@style/Wide"
+            android:max="90"
+            android:min="10" />
 
         <TextView
+            android:id="@+id/glass_why"
             style="@style/Why"
-            android:text="@string/setting_screen_light_why" />
+            android:text="@string/glass_why" />
 
         <TextView
             android:id="@+id/lift_label"

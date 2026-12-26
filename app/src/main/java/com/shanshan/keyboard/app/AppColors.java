@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/** Finds the colors that light the keyboard: those of the app's icon, or of the wallpaper if the icon has none. */
+/** Finds the color of the keyboard where it isn't see-through: that of the app's icon, or of the wallpaper if the icon has none. */
 final class AppColors {
     private static final int ICON_SIZE = 48;
 
@@ -84,7 +84,6 @@ final class AppColors {
         if (colors == null) {
             return Tint.NONE;
         }
-        int main = colors.getPrimaryColor().toArgb();
-        return new Tint(main, colors.getSecondaryColor() == null ? main : colors.getSecondaryColor().toArgb());
+        return new Tint(colors.getPrimaryColor().toArgb());
     }
 }

@@ -14,6 +14,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.CompoundButton;
 import android.widget.SeekBar;
 import android.widget.Switch;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.shanshan.keyboard.words.TypingMemory;
@@ -46,23 +47,18 @@ public final class SetupActivity extends Activity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
-        CompoundButton screenLight = this.<Switch>findViewById(R.id.screen_light);
-        screenLight.setChecked(Settings.of(this).getBoolean(Settings.SCREEN_LIGHT, false));
-        screenLight.setOnCheckedChangeListener((view, on) -> {
-            Settings.of(this).edit().putBoolean(Settings.SCREEN_LIGHT, on).apply();
-            if (on) {
-                ScreenLight.start(this);
-            } else {
-                ScreenLight.stop(this);
-            }
-        });
-        SeekBar lift = findViewById(R.id.lift);
-        lift.setProgress(Settings.lift(this));
-        lift.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        connect(R.id.darkness, Settings.DARKNESS, Settings.darkness(this));
+        connect(R.id.lift, Settings.LIFT, Settings.lift(this));
+    }
+
+    private void connect(int id, String setting, int value) {
+        SeekBar bar = findViewById(id);
+        bar.setProgress(value);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onProgressChanged(SeekBar bar, int units, boolean byUser) {
+            public void onProgressChanged(SeekBar bar, int value, boolean byUser) {
                 if (byUser) {
-                    Settings.of(SetupActivity.this).edit().putInt(Settings.LIFT, units).apply();
+                    Settings.of(SetupActivity.this).edit().putInt(setting, value).apply();
                 }
             }
 
@@ -88,6 +84,22 @@ public final class SetupActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             showProgress();
+            showGlass();
+        }
+    }
+
+    /** Says why nothing can be seen through the keyboard, if it was open since the app started. */
+    private void showGlass() {
+        TextView why = findViewById(R.id.glass_why);
+        Backdrop.State state = Backdrop.state();
+        if (state == Backdrop.State.BATTERY_SAVER) {
+            why.setText(R.string.glass_battery_saver);
+        } else if (state == Backdrop.State.LESS_TRANSPARENCY) {
+            why.setText(R.string.glass_less_transparency);
+        } else if (state == Backdrop.State.NOT_OFFERED) {
+            why.setText(getString(R.string.glass_not_offered, Backdrop.problem()));
+        } else {
+            why.setText(R.string.glass_why);
         }
     }
 

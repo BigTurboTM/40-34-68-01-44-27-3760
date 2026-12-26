@@ -161,17 +161,18 @@ touch feedback turned off.
 
 ## Look
 
-- The keyboard is a street in the rain, and the keys are tiles of frosted glass on it. They bend the light at their edges.
-- The ground reflects what is above the keyboard: upside down, blurred, drawn out into streaks, and dark between the lights. The
-  streaks show 88 % of the height of what is above. At the top the blur is 4.5 % of that height, and 10 % at the lower edge.
-- What it reflects is one of these:
-  - **The screen**, if the user turned that on. At most 60 pictures a second are worked out, and only while something changes. The light
-    glides from one to the next at the screen's full rate, so it never moves in steps. With battery saver on, there are 10 a second.
-  - **A few street lights** at night otherwise, in the one or two strongest colors of the app's icon, and a dim warm one. If the
-    icon has no colors, they come from the wallpaper. They stand still, and take 500 ms to change with the app.
-- Where an app forbids recording, and where a password is typed, there is nothing to see. The street lights are used there too.
-- The light never gets so bright that white letters are hard to read: 4.5 to 1.
-- A touched key is the light at its place, bright enough for dark text.
+- The keyboard is a pane of dark frosted glass, and the keys are lighter tiles on it with lit edges.
+- What the app draws behind the keyboard shows through, blurred by 6 % of the screen's narrow side. The system does that for every
+  picture of the screen, and the keyboard never gets to see it. On Android it is the window's background blur, and on Samsung
+  phones, where that is off, their own `View.semSetBlurInfo`.
+- Many apps draw nothing there but their background color.
+- The pane is #0A0C10 at 55 %, which is a setting from 10 % to 90 %. Over a white app the letters still have a contrast of 3.5 to 1.
+- A key is white at 12 % at its top, 7.5 % in the middle and 5 % at its bottom. Its edge is .28 units wide, at 52, 13 and 28 %, and
+  the inner 1.3 units get up to 8 % more. Keys with a name have three quarters of that.
+- Without the blur, with the battery saver on or where the system reduces transparency, there is a dark color behind the glass in the
+  hue of the app's icon, or of the wallpaper if the icon has no colors.
+- The light stands still. Nothing is drawn while nothing is touched.
+- A touched key is white at 88 %, with dark text.
 - The font is Inter Medium. Letters are 5.2 units, names of keys 3, symbols above letters 3, suggestions 4.
 - Suggestions are plain text at 80 %, with a thin line between them and nothing around them.
 

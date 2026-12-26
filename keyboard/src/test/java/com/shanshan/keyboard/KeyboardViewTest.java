@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.RectF;
 import android.os.Looper;
 import android.view.MotionEvent;
@@ -622,19 +623,29 @@ public class KeyboardViewTest {
     }
 
     @Test
-    public void aPictureLightsTheKeysUntilItIsCleared() {
+    public void onlySeeThroughGlassLetsTheAppThrough() {
         layOut();
-        int before = green(draw(), 540, 10);
-        int[] picture = new int[KeyboardView.PICTURE_WIDTH * KeyboardView.PICTURE_HEIGHT];
-        Arrays.fill(picture, 0xFF20FF20);
-        view.setPicture(picture, 16);
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
-        int lit = green(draw(), 540, 10);
-        assertTrue(lit + " after " + before, lit > before + 30);
-        view.setTint(new Tint(0xFFFF0000, 0xFFFF0000));
-        assertEquals("the picture stays", lit, green(draw(), 540, 10));
-        view.clearPicture();
-        assertTrue(green(draw(), 540, 10) < lit - 30);
+        view.setTint(new Tint(0xFF20C040));
+        assertEquals(255, Color.alpha(draw().getPixel(540, view.getHeight() - 5)));
+        view.setSeeThrough(true);
+        view.setDarkness(.5f);
+        assertEquals(128, Color.alpha(draw().getPixel(540, view.getHeight() - 5)), 1);
+        view.setDarkness(.9f);
+        assertEquals(230, Color.alpha(draw().getPixel(540, view.getHeight() - 5)), 1);
+    }
+
+    /** White letters have to be readable, also over a white app. */
+    @Test
+    public void theGlassIsDarkEnoughAtFirst() {
+        layOut();
+        view.setSeeThrough(true);
+        Bitmap picture = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(picture);
+        canvas.drawColor(Color.WHITE);
+        view.draw(canvas);
+        RectF key = place("g");
+        float light = Color.luminance(picture.getPixel((int) key.left + 25, (int) key.centerY()));
+        assertTrue("contrast " + 1.05f / (light + .05f), 1.05f / (light + .05f) > 3.5f);
     }
 
     private static int green(Bitmap picture, float x, float y) {

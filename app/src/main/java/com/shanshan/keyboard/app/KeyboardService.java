@@ -21,15 +21,17 @@ import com.shanshan.keyboard.words.TypingMemory;
 public final class KeyboardService extends InputMethodService {
     private final WallpaperManager.OnColorsChangedListener onWallpaper = (colors, which) -> this.colors.show();
     private AppColors colors;
+    private Backdrop backdrop;
     private TypingMemory memory;
     private FieldWords words;
     private TextKeys keys;
     private Dictation dictation;
     private KeyboardView view;
-    /** So that the keyboard moves with the slider in the settings. Android only keeps a weak reference to it. */
+    /** So that the keyboard follows the sliders in the settings. Android only keeps a weak reference to it. */
     private final SharedPreferences.OnSharedPreferenceChangeListener onSetting = (settings, name) -> {
-        if (Settings.LIFT.equals(name) && view != null) {
+        if (view != null) {
             view.setLift(Settings.lift(this));
+            view.setDarkness(Settings.darkness(this) / 100f);
         }
     };
 
@@ -58,6 +60,7 @@ public final class KeyboardService extends InputMethodService {
                 view.setTint(tint);
             }
         });
+        backdrop = new Backdrop(this);
         WallpaperManager.getInstance(this).addOnColorsChangedListener(onWallpaper, new Handler(Looper.getMainLooper()));
         Settings.of(this).registerOnSharedPreferenceChangeListener(onSetting);
     }
@@ -69,6 +72,7 @@ public final class KeyboardService extends InputMethodService {
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);
         colors.stop();
+        backdrop.stop();
         super.onDestroy();
     }
 
@@ -82,6 +86,8 @@ public final class KeyboardService extends InputMethodService {
 
         view = new KeyboardView(this, keys);
         view.setLift(Settings.lift(this));
+        view.setDarkness(Settings.darkness(this) / 100f);
+        backdrop.show(window, view);
         leaveRoom(getSystemService(WindowManager.class).getCurrentWindowMetrics().getWindowInsets());
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             leaveRoom(insets);
@@ -116,10 +122,7 @@ public final class KeyboardService extends InputMethodService {
         view.setVibrate(settings.getBoolean(Settings.VIBRATE, true));
         view.setSwipeForSymbols(settings.getBoolean(Settings.SWIPE, true));
         colors.show(field.packageName);
-        ScreenLight.showOn(view);
-        if (settings.getBoolean(Settings.SCREEN_LIGHT, false)) {
-            ScreenLight.startQuietly(this);
-        }
+        backdrop.update();
         if (!restarting) {
             dictation.interrupt();
             // An app can restart the field with every letter, and the page has to stay then
@@ -158,7 +161,6 @@ public final class KeyboardService extends InputMethodService {
     public void onFinishInputView(boolean finishing) {
         view.releaseAll();
         dictation.interrupt();
-        ScreenLight.showOn(null);
         words.finish();
         super.onFinishInputView(finishing);
     }
