@@ -16,4 +16,9 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+      # The script checks what is there, so a changed file in the cache is downloaded again
+      - uses: actions/cache@v4
+        with:
+          path: app/build/speech-model
+          key: speech-model-${{ hashFiles('scripts/speech-model/fetch.sh') }}
       - run: ./gradlew test :app:assembleDebug --console=plain

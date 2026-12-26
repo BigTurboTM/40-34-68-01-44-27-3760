@@ -2,6 +2,13 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.16
+
+- **A speech model of its own.** The app comes with NVIDIA's Parakeet and no longer uses the system's recognizer, which often gave up.
+  This makes the app about 700 MB. It still has no access to the internet. The code is in `speech/` and doesn't need Android.
+- **Own words in speech.** Where the model isn't certain, a rare word that the user has typed before takes the place of one that sounds
+  like it.
+
 ## 0.2.15
 
 - **Paste from the bar.** What was copied in the last 5 minutes can be pasted with the middle suggestion, also images where the text

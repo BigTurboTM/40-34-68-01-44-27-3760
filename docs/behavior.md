@@ -216,23 +216,27 @@ The 5 minutes are a guess.
 ## Speech to text
 
 - The microphone is at the right end of the bar, where there is one. A tap starts it, and another tap stops it.
-- **Speech is recognized on the device**, never on a server. If the device can't do that, the bar says so. If only the language is
-  missing, the system is asked to download it. The sound is neither kept nor seen by the keyboard.
+- **Speech is recognized in the app**, never on a server, with [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
+  by NVIDIA. It only knows English. On recordings of many speakers 9 to 10 of 100 words were wrong. The sound is only in memory, until
+  it is written down.
+- The model takes about 900 MB of memory. 670 of them are the file itself, which the phone can drop and read again. It is loaded at
+  the tap, while the sound is already taken in, and let go a minute after the end.
 - The permission for the microphone is asked for at the first tap.
 - Words are in the field as soon as they are heard, underlined until they are certain.
 - It goes on through pauses. It ends after 20 seconds without a word, or when a key is typed, the cursor goes elsewhere or the
-  keyboard goes away. What was heard so far stays. After the second tap the last words can take up to 3 seconds.
+  keyboard goes away. What was heard so far stays. After the second tap the last words can take a moment.
 - A space goes in front if the text needs one.
 - **No grammar is added.** Everything is lowercase, names and the start of a sentence too, except the word "I", also in "I'm".
   Apostrophes and commas are the only punctuation. Dashes and dots between words become a space. Marks inside a number (10:30,
   3.5) or an address (example.com) stay.
-- **Recognizers give up often**: at a pause, because they are busy, or because the system stopped them. It starts another one after
-  100 ms, then after twice as long each time, up to 1.6 seconds. What was heard so far stays. After 5 times without a word in
-  between, the bar says that it didn't work, with the system's error number.
-- The recognizer is asked to listen through pauses of 5 seconds itself, because words can get lost when it starts again. After two
-  failures it is asked without that and without hints.
-- Of the recognizer's five guesses the best is taken, unless another one sounds like it, fits at least as well and has a rare word
-  that the user has used.
+- A small second model tells voices from other sounds. An utterance begins 0.4 seconds before the voice does, and ends after a pause
+  of 0.7 seconds. After 12 seconds a pause of 0.2 is enough, and after 20 seconds it ends in any case.
+- The utterance is written down again every 0.4 seconds or as often as the phone manages, and one last time when it ends. Only then
+  its words are certain.
+- **The user's own words** take the place of uncertain ones that sound like them. Own words are those that the user has typed, that
+  have 4 letters or more and aren't among the 8,000 most common ones. How alike they sound is judged by their letters. A common word
+  has to be less than 40 % certain and at most 20 % different, any other less than 90 % certain and at most 30 % different. With the
+  rare words of 240 recordings as own words, this fixed 38 words and broke none.
 - Spoken words aren't fixed like typed ones. They don't count as used words, but corrections are learned, see Learning.
 - While it listens, the microphone is dark on a white pill, 11 by 8 units, and the bar says "Listening" in place of suggestions.
   Nine bars beside that move with the voice, from 1 to 6 units high, at the screen's full rate. In silence they are dots that
@@ -269,6 +273,5 @@ The 5 minutes are a guess.
 - A correction counts from the second time on. Until then there is only a fingerprint of it. Then the right words are written in
   place of the wrong ones where they fit between the words around them. That takes little for a rare word, and more between two
   common ones, such as "there" and "their". Changing it back takes one use away.
-- The recognizer on the device gets the corrected words as hints, but none of the typed ones.
 - Learned words, corrections and landings stay on the device. They are in no backup, and typed text and learned words never get into a log.
 - There is a switch that stops learning, and a button that forgets everything.

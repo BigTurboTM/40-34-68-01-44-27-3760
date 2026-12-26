@@ -106,16 +106,20 @@ public class HeardWordsTest {
     }
 
     @Test
-    public void prefersAGuessWithAnOwnWord() {
-        words.learn("hi shan", "hi shan", "hi shan", "ask shan");
-        assertEquals("ask shan", choose("ask shaun", "ask sean", "ask shan"));
-        assertEquals("we shall see", choose("we shall see", "we shan see"));
-        assertEquals("ask shaun", choose("ask shaun", "ask sean"));
-        assertEquals("hello", choose("hello", "ask shan"));
+    public void prefersOwnWordsWhenUncertain() {
+        words.learn("hi shan", "hi shan", "hi shan", "ask niamh", "ask niamh", "ask niamh");
+        assertEquals("shan", own("shaun", 0.6f));
+        assertEquals("shan,", own("shaun,", 0.6f));
+        assertEquals("shaun", own("shaun", 0.95f));
+        // Common words have to be less certain
+        assertEquals("than", own("than", 0.6f));
+        assertEquals("shall", own("shall", 0.6f));
+        assertEquals("shan's", own("shan's", 0.6f));
+        assertEquals("order", own("order", 0.1f));
     }
 
-    private String choose(String... guesses) {
-        return HeardWords.choose(List.of(guesses), List.of(), words.learned::contains, words.predictor);
+    private String own(String heard, float certainty) {
+        return HeardWords.own(heard, certainty, words.learned.rareWords(words.predictor), words.predictor);
     }
 
     @Test
@@ -127,7 +131,6 @@ public class HeardWordsTest {
         again.learn("tell shaun hi", "tell shaun hi", "", "tell shan hi");
         heard.read(new JSONObject(again.toJson().toString()));
         writes("ask shan", "ask shaun");
-        assertEquals(List.of("shan"), heard.hints());
         heard.forget();
         writes("ask shaun", "ask shaun");
     }

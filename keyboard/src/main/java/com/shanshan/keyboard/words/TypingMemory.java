@@ -196,17 +196,25 @@ public final class TypingMemory {
     /**
      * What was probably said.
      *
-     * @param guesses what a speech recognizer heard, the best guess first
-     * @param before  the text in front of it
+     * @param heard       the words that a recognizer heard
+     * @param certainties how certain each of them is, from 0 to 1
+     * @param before      the text in front of them
      */
-    public String understand(List<String> guesses, String before) {
-        if (predictor == null || guesses.get(0).isEmpty()) {
-            return guesses.get(0);
+    public String understand(List<String> heard, float[] certainties, String before) {
+        if (predictor == null) {
+            return String.join(" ", heard);
         }
-        List<String> words = HeardWords.words(before);
-        words = words.subList(Math.max(0, words.size() - 2), words.size());
-        String guess = HeardWords.choose(guesses, words, learned::contains, predictor);
-        return heardWords.fix(guess, words, predictor);
+        List<String> words = new ArrayList<>();
+        List<String> own = null;
+        for (int i = 0; i < heard.size(); i++) {
+            if (certainties[i] < 0.9 && own == null) {
+                own = learned.rareWords(predictor);
+            }
+            words.add(certainties[i] < 0.9 ? HeardWords.own(heard.get(i), certainties[i], own, predictor) : heard.get(i));
+        }
+        List<String> last = HeardWords.words(before);
+        last = last.subList(Math.max(0, last.size() - 2), last.size());
+        return heardWords.fix(String.join(" ", words), last, predictor);
     }
 
     /** Learns from corrections. See {@link HeardWords#learn(String, String, String, String)}. */
@@ -215,11 +223,6 @@ public final class TypingMemory {
             heardWords.learn(heard, written, before, field);
             saveSoon();
         }
-    }
-
-    /** Words that were corrected in the user's speech, for a recognizer that takes hints. */
-    public ArrayList<String> speechHints() {
-        return heardWords.hints();
     }
 
     // Files

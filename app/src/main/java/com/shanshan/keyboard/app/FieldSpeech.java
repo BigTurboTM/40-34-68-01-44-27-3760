@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 
 /**
- * The spoken words of a text field: picks the likeliest guess of the recognizer, and learns from what is corrected afterwards.
+ * The spoken words of a text field: takes the user's own words for uncertain ones, and learns from what is corrected afterwards.
  * <p>
  * Spoken words can be corrected until the message is sent or the field is left. So the field is looked at after every change, and
  * its last text before that is what was meant. None of this is kept.
@@ -55,13 +55,9 @@ final class FieldSpeech {
         this.worker = worker;
     }
 
-    /** What was probably said, if these are the guesses, the best one first. */
-    String understand(List<String> guesses, String before) {
-        return memory.understand(guesses, before);
-    }
-
-    ArrayList<String> hints() {
-        return memory.speechHints();
+    /** What was probably said, if this was heard. See {@link TypingMemory#understand}. */
+    String understand(List<String> heard, float[] certainties, String before) {
+        return memory.understand(heard, certainties, before);
     }
 
     /** These words are in the field now, and certain. */
