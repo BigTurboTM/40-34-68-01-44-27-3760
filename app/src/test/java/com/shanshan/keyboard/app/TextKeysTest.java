@@ -69,11 +69,44 @@ public class TextKeysTest {
     }
 
     @Test
-    public void sentencesStartWithACapital() {
+    public void typingDoesNotBeginWithACapital() {
+        for (int capitals : new int[]{InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, InputType.TYPE_TEXT_FLAG_CAP_WORDS}) {
+            field.text.clear();
+            start(InputType.TYPE_CLASS_TEXT, 0);
+            start(InputType.TYPE_CLASS_TEXT | capitals, 0);
+            assertFalse(keys.isShiftActive());
+            tap("\"");
+            assertFalse("a symbol is not a beginning", keys.isShiftActive());
+            tap("h", "i");
+            shows("\"hi");
+        }
+    }
+
+    @Test
+    public void typingDoesNotBeginWithACapitalAfterOldText() {
+        field.commitText("Old. ", 1);
         start(SENTENCES, 0);
+        keys.cursorMoved();
+        assertFalse(keys.isShiftActive());
+        tap("h", "i", ".", "Space", "y");
+        shows("Old. hi. Y");
+    }
+
+    @Test
+    public void theNextMessageDoesNotBeginWithACapital() {
+        start(SENTENCES, 0);
+        tap("h", "i", ".", "Space");
         assertTrue(keys.isShiftActive());
+        field.text.clear();
+        keys.cursorMoved();
+        assertFalse(keys.isShiftActive());
+    }
+
+    @Test
+    public void laterSentencesStartWithACapital() {
+        start(SENTENCES, 0);
         tap("h", "i", ".", "Space", "y", "o", "Space", "u");
-        shows("Hi. Yo u");
+        shows("hi. Yo u");
     }
 
     @Test
@@ -89,7 +122,7 @@ public class TextKeysTest {
     @Test
     public void anUnwantedCapitalCanBeTurnedOff() {
         start(SENTENCES, 0);
-        tap("Shift");
+        tap("a", ".", "Space", "Shift");
         assertFalse(keys.isShiftActive());
         tap("h", ".", "Space");
         assertTrue("it is back for the next sentence", keys.isShiftActive());
@@ -98,10 +131,10 @@ public class TextKeysTest {
     @Test
     public void aSymbolKeepsTheCapitalForTheNextLetter() {
         start(SENTENCES, 0);
-        tap("\"", "h", "i");
-        shows("\"Hi");
+        tap("a", ".", "Space", "\"", "h", "i");
+        shows("a. \"Hi");
         tap("Shift", "-", "a", "b");
-        shows("\"Hi-Ab");
+        shows("a. \"Hi-Ab");
     }
 
     @Test
@@ -140,7 +173,7 @@ public class TextKeysTest {
         shows("a");
         tap("Bksp");
         shows("");
-        assertTrue("and there is a capital again", keys.isShiftActive());
+        assertFalse("and there is no capital", keys.isShiftActive());
         verify(service, never()).sendDownUpKeyEvents(anyInt());
         tap("Bksp");
         verify(service).sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);

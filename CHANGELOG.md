@@ -2,6 +2,10 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.9
+
+- **Shift is off when typing begins** in a text field. It still turns on by itself for the sentences after that.
+
 ## 0.2.8
 
 - **Speech to text.** A microphone at the right end of the bar writes what is said. Android's recognizer on the phone does the

@@ -21,7 +21,7 @@ import java.util.Map;
  *
  * Shift works in three ways. Held with letters it acts like a real one. Tapped, it is on for the next letter, and another tap
  * turns it off. Two quick taps keep it on until the next one. At the start of a sentence it is on by itself, where the app
- * wants that.
+ * wants that, but never when typing begins.
  */
 final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     private enum Shift {
@@ -34,6 +34,8 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     }
 
     private static final int DOUBLE_TAP_MS = 300;
+    /** How far back to look for a word that was already written. */
+    private static final int LOOK_BACK = 100;
     /** Enough for the longest emoji, which are made of many characters. */
     private static final int LONGEST_CHARACTER = 64;
 
@@ -50,7 +52,7 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
     private Shift shift = Shift.OFF;
     private long shiftTapped = -DOUBLE_TAP_MS;
     private boolean shiftHeld, usedWhileHeld;
-    /** It was turned off by hand, so it doesn't come back by itself until something is typed. */
+    /** Typing hasn't begun here, or it was turned off by hand, so it doesn't come by itself until something is typed. */
     private boolean shiftRefused;
     private boolean switched;
 
@@ -73,7 +75,7 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
         this.field = field;
         if (!same) {
             shift = Shift.OFF;
-            shiftRefused = false;
+            shiftRefused = !wantsOnlyCapitals();
         }
         updateShift();
         words.start(field, same);
@@ -92,13 +94,23 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
         }
         InputConnection text = service.getCurrentInputConnection();
         boolean capital = text != null && field.inputType != InputType.TYPE_NULL
-                && text.getCursorCapsMode(field.inputType) != 0;
+                && text.getCursorCapsMode(field.inputType) != 0 && (wantsOnlyCapitals() || isAfterWord(text));
         Shift now = capital ? Shift.AUTOMATIC : Shift.OFF;
         if (now != shift) {
             shift = now;
             words.capitalsChanged();
             onChange.run();
         }
+    }
+
+    private boolean wantsOnlyCapitals() {
+        return (field.inputType & InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0;
+    }
+
+    /** Whether there is a letter or digit in front of the cursor. If not, this is where typing begins. */
+    private static boolean isAfterWord(InputConnection text) {
+        CharSequence before = text.getTextBeforeCursor(LOOK_BACK, 0);
+        return before != null && before.codePoints().anyMatch(Character::isLetterOrDigit);
     }
 
     private void pressShift() {
@@ -226,7 +238,7 @@ final class TextKeys implements KeyReceiver, FieldWords.Capitals {
             if (shift != Shift.LOCKED && !shiftHeld) {
                 shift = Shift.OFF;
             }
-            if ((field.inputType & InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0) {
+            if (wantsOnlyCapitals()) {
                 updateShift();
             }
         } else {
