@@ -211,7 +211,10 @@ so do all words with caps lock. Names are written the way the user writes them.
 - Words are in the field as soon as they are heard, underlined until they are certain.
 - After a pause it goes on. It ends when nothing more is said, or when a key is typed, the cursor goes elsewhere or the keyboard
   goes away. What was heard so far stays. After the second tap the last words can take up to 3 seconds.
-- A space goes in front if the text needs one. The first letter is a capital where the text field wants it.
+- A space goes in front if the text needs one.
+- **No grammar is added.** Everything is lowercase, names and the start of a sentence too, except the word "I", also in "I'm".
+  Apostrophes and commas are the only punctuation. Dashes and dots between words become a space. Marks inside a number (10:30,
+  3.5) or an address (example.com) stay.
 - Spoken words aren't fixed or learned.
 - While it listens, the microphone is dark on a white pill, 11 by 8 units, and the bar says "Listening" in place of suggestions.
   Nine bars beside that move with the voice, from 1 to 6 units high, at the screen's full rate. In silence they are dots that

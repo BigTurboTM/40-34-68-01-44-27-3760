@@ -12,8 +12,6 @@ import android.speech.RecognitionSupport;
 import android.speech.RecognitionSupportCallback;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.text.InputType;
-import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
 import com.shanshan.keyboard.Microphone;
@@ -50,7 +48,7 @@ final class Dictation implements RecognitionListener, Microphone {
     private static final int DOWNLOAD_START_MS = 60_000;
     /** In the recognizer's decibels, which Android doesn't define. These are guesses. */
     private static final float QUIET = 0, LOUD = 10;
-    private static final String OPENING = "([{\u201c\u2018/", CLOSING = ".,!?;:)]}\u201d", SENTENCE_ENDS = ".!?";
+    private static final String OPENING = "([{\u201c\u2018/";
 
     private final InputMethodService service;
     private final FieldWords words;
@@ -63,12 +61,10 @@ final class Dictation implements RecognitionListener, Microphone {
     private SpeechRecognizer recognizer;
     /** What the recognizer calls the language, once it is known to be on the phone. */
     private String language;
-    private EditorInfo field = new EditorInfo();
     /** The words since the last pause that are in the field, but not certain yet. */
     private String heard = "";
-    /** What goes in front of them, and whether they start with a capital. */
+    /** What goes in front of them. */
     private String space = "";
-    private boolean capital;
     private float loudness;
 
     /** @param onChange called when it starts or stops listening, or when it gets louder or quieter */
@@ -88,11 +84,6 @@ final class Dictation implements RecognitionListener, Microphone {
     @Override
     public float loudness() {
         return loudness;
-    }
-
-    /** The field that has the focus. */
-    void setField(EditorInfo field) {
-        this.field = field;
     }
 
     @Override
@@ -226,7 +217,7 @@ final class Dictation implements RecognitionListener, Microphone {
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                // Commas, full stops and capitals
+                // For the commas. The rest of it is taken out again.
                 .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
                 .putExtra(RecognizerIntent.EXTRA_HIDE_PARTIAL_TRAILING_PUNCTUATION, true)
                 // Write what was said
@@ -310,7 +301,7 @@ final class Dictation implements RecognitionListener, Microphone {
 
     private static String best(Bundle results) {
         List<String> all = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        return all == null || all.isEmpty() || all.get(0) == null ? "" : all.get(0).trim();
+        return all == null || all.isEmpty() || all.get(0) == null ? "" : SpokenText.plain(all.get(0));
     }
 
     private void write(String text, boolean certain) {
@@ -322,9 +313,7 @@ final class Dictation implements RecognitionListener, Microphone {
         if (heard.isEmpty()) {
             lookBefore(to);
         }
-        String start = text.substring(0, text.offsetByCodePoints(0, 1));
-        String written = (CLOSING.contains(start) ? "" : space)
-                + (capital ? start.toUpperCase(Locale.getDefault()) + text.substring(start.length()) : text);
+        String written = (text.startsWith(",") ? "" : space) + text;
         if (certain) {
             to.commitText(written, 1);
             heard = "";
@@ -338,10 +327,6 @@ final class Dictation implements RecognitionListener, Microphone {
         CharSequence found = to.getTextBeforeCursor(1, 0);
         String before = found == null ? "" : found.toString();
         space = before.isEmpty() || Character.isWhitespace(before.charAt(0)) || OPENING.contains(before) ? "" : " ";
-        capital = to.getCursorCapsMode(field.inputType) != 0
-                // The field only wants it after the space that isn't there yet
-                || !space.isEmpty() && SENTENCE_ENDS.contains(before)
-                && (field.inputType & InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0;
     }
 
     private void fail(int notice) {

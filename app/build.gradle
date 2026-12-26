@@ -3,7 +3,7 @@ plugins {
 }
 
 // Raise this for every release: Android refuses to update to a lower number
-def build = 11
+def build = 12
 
 android {
     namespace 'com.shanshan.keyboard.app'
