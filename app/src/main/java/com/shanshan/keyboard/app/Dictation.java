@@ -44,6 +44,8 @@ final class Dictation implements RecognitionListener, Microphone {
     private static final int NOTICE_MS = 5000;
     /** How long the last words can take. */
     private static final int LAST_WORDS_MS = 3000;
+    /** How long the recognizer has to answer, before it counts as broken. */
+    private static final int ANSWER_MS = 10_000;
     /** How long Android has to begin a download. */
     private static final int DOWNLOAD_START_MS = 60_000;
     /** In the recognizer's decibels, which Android doesn't define. These are guesses. */
@@ -54,7 +56,7 @@ final class Dictation implements RecognitionListener, Microphone {
     private final FieldWords words;
     private final Runnable onChange;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable hideNotice, giveUp = this::end;
+    private final Runnable hideNotice, giveUp = this::end, noAnswer = () -> fail(R.string.speech_failed);
 
     private State state = State.OFF;
     /** Only while it's needed, because it keeps Android's recognizer in memory. */
@@ -97,6 +99,7 @@ final class Dictation implements RecognitionListener, Microphone {
     public void toggle() {
         if (state == State.LISTENING) {
             state = State.FINISHING;
+            handler.removeCallbacks(noAnswer);
             recognizer.stopListening();
             handler.postDelayed(giveUp, LAST_WORDS_MS);
             words.setNotice(null);
@@ -141,6 +144,7 @@ final class Dictation implements RecognitionListener, Microphone {
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(service);
         recognizer.setRecognitionListener(this);
         state = State.PREPARING;
+        expectAnswer();
         if (language != null) {
             listen();
         } else {
@@ -231,8 +235,15 @@ final class Dictation implements RecognitionListener, Microphone {
 
     // Listening
 
+    /** Some answer has to come soon. Without one it would seem to listen forever. */
+    private void expectAnswer() {
+        handler.removeCallbacks(noAnswer);
+        handler.postDelayed(noAnswer, ANSWER_MS);
+    }
+
     private void listen() {
         state = State.LISTENING;
+        expectAnswer();
         loudness = 0;
         words.setNotice(service.getString(R.string.speech_listening));
         recognizer.startListening(request(language));
@@ -242,6 +253,7 @@ final class Dictation implements RecognitionListener, Microphone {
     public void onPartialResults(Bundle results) {
         String text = best(results);
         if (state != State.OFF && !text.isEmpty()) {
+            handler.removeCallbacks(noAnswer);
             write(text, false);
         }
     }
@@ -341,6 +353,7 @@ final class Dictation implements RecognitionListener, Microphone {
     /** Stops at once and keeps what was heard. */
     private void end() {
         handler.removeCallbacks(giveUp);
+        handler.removeCallbacks(noAnswer);
         boolean wasOn = state != State.OFF;
         state = State.OFF;
         if (!heard.isEmpty()) {
@@ -363,6 +376,7 @@ final class Dictation implements RecognitionListener, Microphone {
 
     @Override
     public void onReadyForSpeech(Bundle params) {
+        handler.removeCallbacks(noAnswer);
     }
 
     @Override

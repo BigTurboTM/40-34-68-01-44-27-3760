@@ -242,6 +242,28 @@ public class DictationTest {
     }
 
     @Test
+    public void givesUpOnARecognizerThatNeverAnswers() {
+        dictation.toggle();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
+        assertFalse(dictation.isOn());
+        assertEquals(service.getString(R.string.speech_failed), words.notice());
+        interruptAndStart();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
+        assertFalse("it never said that it is ready", dictation.isOn());
+        interruptAndStart();
+        recognizer().triggerOnReadyForSpeech(new Bundle());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
+        assertTrue("silence is for the recognizer to notice", dictation.isOn());
+    }
+
+    private void interruptAndStart() {
+        dictation.interrupt();
+        dictation = new Dictation(service, words, () -> { });
+        dictation.setField(info);
+        start("en-US");
+    }
+
+    @Test
     public void asksForTheMicrophone() {
         shadowOf(service.getApplication()).denyPermissions(Manifest.permission.RECORD_AUDIO);
         dictation.toggle();
