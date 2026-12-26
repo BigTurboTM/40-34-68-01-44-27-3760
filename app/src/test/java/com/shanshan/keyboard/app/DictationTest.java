@@ -217,10 +217,14 @@ public class DictationTest {
         assertFalse(isReleased);
         waits(2000);
         assertFalse(dictation.isOn());
-        assertTrue(isReleased);
         assertNull(words.notice());
+        // A busy phone can be behind
+        understands("hello there");
+        ear.done();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(isReleased);
         assertFalse(isUncertain());
-        shows("hello");
+        shows("hello there");
     }
 
     @Test

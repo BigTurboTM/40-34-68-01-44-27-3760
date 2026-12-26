@@ -56,7 +56,7 @@ final class Dictation implements Microphone {
     private final Listening listening;
     private final Runnable onChange;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable hideNotice, giveUp = this::end;
+    private final Runnable hideNotice, giveUp = this::giveUp;
 
     private State state = State.OFF;
     /** Only while it listens. */
@@ -93,15 +93,29 @@ final class Dictation implements Microphone {
     @Override
     public void toggle() {
         if (state == State.LISTENING) {
-            state = State.FINISHING;
-            ear.stop();
-            handler.removeCallbacks(giveUp);
-            handler.postDelayed(giveUp, LAST_WORDS_MS);
-            words.setNotice(null);
-            onChange.run();
+            finish();
         } else {
             end();
             start();
+        }
+    }
+
+    /** Stops recording. A busy phone may still have to write down some of it. */
+    private void finish() {
+        state = State.FINISHING;
+        ear.stop();
+        handler.removeCallbacks(giveUp);
+        handler.postDelayed(giveUp, LAST_WORDS_MS);
+        words.setNotice(null);
+        onChange.run();
+    }
+
+    /** Nothing was said for a while, or the last words take too long. */
+    private void giveUp() {
+        if (state == State.LISTENING) {
+            finish();
+        } else {
+            end();
         }
     }
 

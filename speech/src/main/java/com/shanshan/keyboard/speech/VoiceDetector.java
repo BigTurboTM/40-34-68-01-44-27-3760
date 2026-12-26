@@ -38,12 +38,12 @@ public final class VoiceDetector implements AutoCloseable {
         for (int i = 0; i < LEAD; i++) {
             input.put(i, input.get(STEP + i));
         }
-        input.put(LEAD, sound, 0, STEP);
+        input.duplicate().position(LEAD).put(sound, 0, STEP);
         try (OnnxTensor inputTensor = OnnxTensor.createTensor(environment, input, new long[] {1, LEAD + STEP});
              OnnxTensor stateTensor = OnnxTensor.createTensor(environment, state, new long[] {2, 1, STATE / 2});
              OnnxTensor rate = OnnxTensor.createTensor(environment, (long) Recognizer.RATE);
              OrtSession.Result result = session.run(Map.of("input", inputTensor, "state", stateTensor, "sr", rate))) {
-            state.put(0, ((OnnxTensor) result.get(1)).getFloatBuffer(), 0, STATE);
+            state.duplicate().put(((OnnxTensor) result.get(1)).getFloatBuffer());
             return ((OnnxTensor) result.get(0)).getFloatBuffer().get(0);
         }
     }

@@ -68,7 +68,7 @@ public final class Recognizer implements AutoCloseable {
         }
         int frames = Features.frames(length);
         FloatBuffer seen = floats(Features.PITCHES * frames);
-        seen.put(0, features.of(sound, length));
+        seen.duplicate().put(features.of(sound, length));
         try (OnnxTensor input = OnnxTensor.createTensor(environment, seen, new long[] {1, Features.PITCHES, frames});
              OnnxTensor size = OnnxTensor.createTensor(environment, new long[] {frames});
              OrtSession.Result encoded = encoder.run(Map.of("audio_signal", input, "length", size))) {
@@ -91,7 +91,7 @@ public final class Recognizer implements AutoCloseable {
                 }
                 float[] scores = new float[blank + 6];
                 try (OrtSession.Result joined = joiner.run(Map.of("encoder_outputs", frameTensor, "decoder_outputs", saidTensor))) {
-                    ((OnnxTensor) joined.get(0)).getFloatBuffer().get(0, scores);
+                    ((OnnxTensor) joined.get(0)).getFloatBuffer().get(scores);
                 }
                 int part = best(scores, 0, blank + 1), skip = best(scores, blank + 1, scores.length) - blank - 1;
                 if (part != blank) {
@@ -120,9 +120,9 @@ public final class Recognizer implements AutoCloseable {
              OnnxTensor oldSecond = OnnxTensor.createTensor(environment, second, state);
              OrtSession.Result result = decoder.run(Map.of("targets", target, "target_length", length, "states.1", oldFirst,
                      "onnx::Slice_3", oldSecond))) {
-            said.put(0, ((OnnxTensor) result.get(0)).getFloatBuffer(), 0, STATE);
-            first.put(0, ((OnnxTensor) result.get(2)).getFloatBuffer(), 0, LAYERS * STATE);
-            second.put(0, ((OnnxTensor) result.get(3)).getFloatBuffer(), 0, LAYERS * STATE);
+            said.duplicate().put(((OnnxTensor) result.get(0)).getFloatBuffer());
+            first.duplicate().put(((OnnxTensor) result.get(2)).getFloatBuffer());
+            second.duplicate().put(((OnnxTensor) result.get(3)).getFloatBuffer());
         }
     }
 

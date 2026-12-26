@@ -5,9 +5,9 @@ plugins {
 // The same version as the one for Android in app/build.gradle
 def runtime = 'com.microsoft.onnxruntime:onnxruntime:1.28.0'
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+// What Android 13 has. With a newer version, everything compiles and then fails on the phone.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 11
 }
 
 dependencies {
