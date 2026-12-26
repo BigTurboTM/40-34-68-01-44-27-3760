@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * What this device knows about typing: the dictionary, which words follow each other in English, what its user has typed,
- * where the user's thumbs land, and what the user's speech is mistaken for. The last three are kept in files. Nothing of it may ever get into the log.
+ * where the user's thumbs land, and what the user's speech is mistaken for. The last three are kept in files. Nothing of it may
+ * ever get into the log.
  */
 public final class TypingMemory {
     private static final String TAG = "TypingMemory";
