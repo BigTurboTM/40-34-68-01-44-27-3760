@@ -184,6 +184,22 @@ public final class WordPredictor {
         }
     }
 
+    /** How likely the word at this place is anywhere, if the most common one is at 1, as a natural logarithm. */
+    double chanceOfRank(int rank) {
+        return Math.log(model.share(rank));
+    }
+
+    /** Whether all of these words are among this many most common ones. */
+    boolean areCommon(List<String> words, int most) {
+        for (String word : words) {
+            int number = model.find(word);
+            if (number == WordModel.UNKNOWN || number >= most) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * How likely each of these letters comes next in a word. Quick enough for every touch.
      *

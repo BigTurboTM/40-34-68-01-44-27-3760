@@ -16,6 +16,7 @@ import android.view.inputmethod.InputConnection;
 
 import com.shanshan.keyboard.Microphone;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,8 +26,9 @@ import java.util.Locale;
  * Android's recognizer on the phone does the listening, never one on a server. This app has no access to the internet, and
  * neither keeps nor sees the sound.
  * <p>
- * Words are in the field as soon as they are heard, underlined until they are certain. After a pause it goes on listening, until
- * nothing more is said, the microphone is tapped again, or something is typed.
+ * Words are in the field as soon as they are heard, underlined until they are certain. It goes on listening through pauses, and
+ * through whatever makes Android's recognizer give up, until nothing was said for a while, the microphone is tapped again, or
+ * something is typed.
  */
 final class Dictation implements RecognitionListener, Microphone {
     private enum State {
@@ -42,6 +44,12 @@ final class Dictation implements RecognitionListener, Microphone {
     private static final int NOTICE_MS = 5000;
     /** How long the last words can take. */
     private static final int LAST_WORDS_MS = 3000;
+    /** How long nothing has to be said until it stops by itself. Long enough to think about the next sentence. */
+    static final int SILENCE_MS = 20_000;
+    /** How long the recognizer should listen through a pause itself, because words can get lost when it starts again. */
+    private static final int PAUSE_MS = 5000;
+    /** How often it starts again if nothing is understood in between, and how long it waits before the first time. */
+    private static final int MAX_FAILURES = 5, RESTART_MS = 100;
     /** How long the recognizer has to answer, before it counts as broken. */
     private static final int ANSWER_MS = 10_000;
     /** How long Android has to begin a download. */
@@ -52,9 +60,10 @@ final class Dictation implements RecognitionListener, Microphone {
 
     private final InputMethodService service;
     private final FieldWords words;
+    private final FieldSpeech speech;
     private final Runnable onChange;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable hideNotice, giveUp = this::end, noAnswer = () -> fail(R.string.speech_failed);
+    private final Runnable hideNotice, giveUp = this::end, noAnswer = this::noAnswer, listenAgain = this::listen;
 
     private State state = State.OFF;
     /** Only while it's needed, because it keeps Android's recognizer in memory. */
@@ -63,14 +72,21 @@ final class Dictation implements RecognitionListener, Microphone {
     private String language;
     /** The words since the last pause that are in the field, but not certain yet. */
     private String heard = "";
-    /** What goes in front of them. */
-    private String space = "";
+    /** The same, but as the recognizer had them. */
+    private String raw = "";
+    /** What goes in front of them, and the text before that. */
+    private String space = "", before = "";
+    /** Since something was understood. */
+    private int failures;
+    /** One of Android's numbers, or 0 if there was no answer. */
+    private int lastError;
     private float loudness;
 
     /** @param onChange called when it starts or stops listening, or when it gets louder or quieter */
-    Dictation(InputMethodService service, FieldWords words, Runnable onChange) {
+    Dictation(InputMethodService service, FieldWords words, FieldSpeech speech, Runnable onChange) {
         this.service = service;
         this.words = words;
+        this.speech = speech;
         this.onChange = onChange;
         hideNotice = () -> words.setNotice(null);
     }
@@ -91,7 +107,9 @@ final class Dictation implements RecognitionListener, Microphone {
         if (state == State.LISTENING) {
             state = State.FINISHING;
             handler.removeCallbacks(noAnswer);
+            handler.removeCallbacks(listenAgain);
             recognizer.stopListening();
+            handler.removeCallbacks(giveUp);
             handler.postDelayed(giveUp, LAST_WORDS_MS);
             words.setNotice(null);
             onChange.run();
@@ -132,8 +150,8 @@ final class Dictation implements RecognitionListener, Microphone {
             return;
         }
         words.leave(true);
-        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(service);
-        recognizer.setRecognitionListener(this);
+        connect();
+        failures = lastError = 0;
         state = State.PREPARING;
         expectAnswer();
         if (language != null) {
@@ -143,6 +161,11 @@ final class Dictation implements RecognitionListener, Microphone {
             findLanguage(recognizer);
         }
         onChange.run();
+    }
+
+    private void connect() {
+        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(service);
+        recognizer.setRecognitionListener(this);
     }
 
     private void askForMicrophone() {
@@ -212,6 +235,22 @@ final class Dictation implements RecognitionListener, Microphone {
         return other;
     }
 
+    /** Another recognizer, or another try, may do better without what not every recognizer knows. */
+    private Intent requestToListen() {
+        Intent request = request(language);
+        if (failures < 2) {
+            request.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                            RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, PAUSE_MS)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+            ArrayList<String> hints = speech.hints();
+            if (!hints.isEmpty()) {
+                request.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, hints);
+            }
+        }
+        return request;
+    }
+
     private static Intent request(String language) {
         return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -232,35 +271,100 @@ final class Dictation implements RecognitionListener, Microphone {
         handler.postDelayed(noAnswer, ANSWER_MS);
     }
 
+    private void noAnswer() {
+        lastError = 0;
+        if (state == State.LISTENING && failures < 2) {
+            // Two of these are enough, because each takes long
+            failures = Math.max(failures, MAX_FAILURES - 2);
+            listenAgain(true);
+        } else {
+            fail(R.string.speech_failed);
+        }
+    }
+
     private void listen() {
+        if (state == State.PREPARING) {
+            expectSilence();
+        }
         state = State.LISTENING;
         expectAnswer();
         loudness = 0;
         words.setNotice(service.getString(R.string.speech_listening));
-        recognizer.startListening(request(language));
+        recognizer.startListening(requestToListen());
+    }
+
+    /** From now on, it stops by itself when nothing is said for a while. */
+    private void expectSilence() {
+        handler.removeCallbacks(giveUp);
+        handler.postDelayed(giveUp, SILENCE_MS);
+    }
+
+    /**
+     * The recognizer has stopped, but nobody asked it to.
+     *
+     * @param isBroken whether another one is needed
+     */
+    private void listenAgain(boolean isBroken) {
+        settle();
+        handler.removeCallbacks(noAnswer);
+        handler.removeCallbacks(listenAgain);
+        loudness = 0;
+        if (!isBroken) {
+            handler.postDelayed(listenAgain, RESTART_MS);
+        } else if (++failures > MAX_FAILURES) {
+            fail(R.string.speech_failed);
+        } else {
+            disconnect();
+            connect();
+            // It may need a moment, and more than that if the last one was too short
+            handler.postDelayed(listenAgain, (long) RESTART_MS << failures - 1);
+        }
     }
 
     @Override
     public void onPartialResults(Bundle results) {
-        String text = best(results);
-        if (state != State.OFF && !text.isEmpty()) {
-            handler.removeCallbacks(noAnswer);
-            write(text, false);
+        understood(results, false);
+    }
+
+    /** One of several results, while it goes on listening. */
+    @Override
+    public void onSegmentResults(Bundle results) {
+        understood(results, true);
+    }
+
+    private void understood(Bundle results, boolean certain) {
+        List<String> guesses = guesses(results);
+        if (state == State.OFF || guesses.isEmpty()) {
+            return;
         }
+        handler.removeCallbacks(noAnswer);
+        failures = 0;
+        if (state == State.LISTENING) {
+            expectSilence();
+        }
+        write(guesses, certain);
     }
 
     @Override
     public void onResults(Bundle results) {
-        if (state == State.OFF) {
-            return;
+        understood(results, true);
+        if (state == State.LISTENING) {
+            if (guesses(results).isEmpty()) {
+                listenAgain(false);
+            } else {
+                // At once, to miss as little as possible
+                listen();
+            }
+        } else if (state == State.FINISHING) {
+            end();
         }
-        String text = best(results);
-        if (!text.isEmpty()) {
-            write(text, true);
-        }
-        if (state == State.LISTENING && !text.isEmpty()) {
-            listen();
-        } else {
+    }
+
+    @Override
+    public void onEndOfSegmentedSession() {
+        if (state == State.LISTENING) {
+            listenAgain(false);
+        } else if (state == State.FINISHING) {
             end();
         }
     }
@@ -270,12 +374,15 @@ final class Dictation implements RecognitionListener, Microphone {
         if (state == State.OFF) {
             return;
         }
-        boolean wasFinishing = state == State.FINISHING;
+        if (state == State.FINISHING) {
+            end();
+            return;
+        }
         switch (error) {
             case SpeechRecognizer.ERROR_NO_MATCH:
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
-                // Nothing more was said
-                end();
+                // Only a pause
+                listenAgain(false);
                 break;
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
                 end();
@@ -291,20 +398,29 @@ final class Dictation implements RecognitionListener, Microphone {
                 fail(R.string.speech_no_language);
                 break;
             default:
-                if (wasFinishing) {
-                    end();
-                } else {
-                    fail(R.string.speech_failed);
-                }
+                // Such as being busy with the last words, or stopped by Android
+                lastError = error;
+                listenAgain(true);
         }
     }
 
-    private static String best(Bundle results) {
+    /** What the recognizer may have heard, the best guess first. Empty if it heard nothing. */
+    private static List<String> guesses(Bundle results) {
         List<String> all = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        return all == null || all.isEmpty() || all.get(0) == null ? "" : SpokenText.plain(all.get(0));
+        List<String> guesses = new ArrayList<>();
+        for (String guess : all == null ? List.<String>of() : all) {
+            String plain = guess == null ? "" : SpokenText.plain(guess);
+            if (!plain.isEmpty()) {
+                guesses.add(plain);
+            } else if (guesses.isEmpty()) {
+                // The best guess is that nothing was said
+                break;
+            }
+        }
+        return guesses;
     }
 
-    private void write(String text, boolean certain) {
+    private void write(List<String> guesses, boolean certain) {
         InputConnection to = service.getCurrentInputConnection();
         if (to == null) {
             end();
@@ -313,10 +429,13 @@ final class Dictation implements RecognitionListener, Microphone {
         if (heard.isEmpty()) {
             lookBefore(to);
         }
+        String text = speech.understand(guesses, before);
         String written = (text.startsWith(",") ? "" : space) + text;
+        raw = guesses.get(0);
         if (certain) {
             to.commitText(written, 1);
             heard = "";
+            speech.wrote(raw, text, before);
         } else {
             to.setComposingText(written, 1);
             heard = written;
@@ -324,35 +443,52 @@ final class Dictation implements RecognitionListener, Microphone {
     }
 
     private void lookBefore(InputConnection to) {
-        CharSequence found = to.getTextBeforeCursor(1, 0);
-        String before = found == null ? "" : found.toString();
-        space = before.isEmpty() || Character.isWhitespace(before.charAt(0)) || OPENING.contains(before) ? "" : " ";
+        CharSequence found = to.getTextBeforeCursor(FieldSpeech.LEAD, 0);
+        before = found == null ? "" : found.toString();
+        String last = before.isEmpty() ? "" : before.substring(before.length() - 1);
+        space = last.isEmpty() || Character.isWhitespace(last.charAt(0)) || OPENING.contains(last) ? "" : " ";
+    }
+
+    /** What was heard so far stays, although it isn't certain. */
+    private void settle() {
+        if (heard.isEmpty()) {
+            return;
+        }
+        String written = heard.trim();
+        heard = "";
+        InputConnection to = service.getCurrentInputConnection();
+        if (to != null) {
+            to.finishComposingText();
+            speech.wrote(raw, written, before);
+        }
     }
 
     private void fail(int notice) {
+        // Without the number nobody could tell from a phone what went wrong
+        String text = notice == R.string.speech_failed ? service.getString(notice, lastError) : service.getString(notice);
         end();
-        words.setNotice(service.getString(notice));
+        words.setNotice(text);
         handler.postDelayed(hideNotice, NOTICE_MS);
+    }
+
+    private void disconnect() {
+        if (recognizer != null) {
+            recognizer.setRecognitionListener(null);
+            recognizer.cancel();
+            recognizer.destroy();
+            recognizer = null;
+        }
     }
 
     /** Stops at once and keeps what was heard. */
     private void end() {
         handler.removeCallbacks(giveUp);
         handler.removeCallbacks(noAnswer);
+        handler.removeCallbacks(listenAgain);
         boolean wasOn = state != State.OFF;
         state = State.OFF;
-        if (!heard.isEmpty()) {
-            heard = "";
-            InputConnection to = service.getCurrentInputConnection();
-            if (to != null) {
-                to.finishComposingText();
-            }
-        }
-        if (recognizer != null) {
-            recognizer.cancel();
-            recognizer.destroy();
-            recognizer = null;
-        }
+        settle();
+        disconnect();
         if (wasOn) {
             words.setNotice(null);
             onChange.run();
@@ -382,6 +518,9 @@ final class Dictation implements RecognitionListener, Microphone {
 
     @Override
     public void onEndOfSpeech() {
+        if (state == State.LISTENING) {
+            expectAnswer();
+        }
     }
 
     @Override

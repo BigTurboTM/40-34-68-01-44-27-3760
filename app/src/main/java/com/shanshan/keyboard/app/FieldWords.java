@@ -183,6 +183,11 @@ final class FieldWords implements Suggestions, Aim.Language {
         return wanted;
     }
 
+    /** Not in private browser tabs, for example. */
+    boolean mayLearn() {
+        return wanted && mayLearn;
+    }
+
     // What happens in the field
 
     /** @param same whether it is still the same field, which an app can restart at any time */

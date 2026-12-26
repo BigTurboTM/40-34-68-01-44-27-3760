@@ -2,6 +2,13 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.14
+
+- **Speech to text goes on.** It no longer stops at the first pause, or when the system's recognizer gives up. It stops after 20
+  seconds without a word, or with a tap. If the recognizer keeps failing, the bar shows the system's error number.
+- **It learns from corrections.** When a spoken word is corrected to one that sounds alike, twice, the right word is written from
+  then on where it fits. The class is `keyboard/src/main/java/com/shanshan/keyboard/words/HeardWords.java`.
+
 ## 0.2.13
 
 - **No word on the space bar.** Words are taken from the bar above the keys, so the space bar only types a space, and swiping up on it

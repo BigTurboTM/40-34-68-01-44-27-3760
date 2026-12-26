@@ -16,9 +16,9 @@
     <string name="setting_vibrate">Vibrate on key press</string>
     <string name="setting_swipe">Swipe down on a key for its symbol</string>
     <string name="setting_learn">Learn the words I use and where my thumbs land</string>
-    <string name="setting_learn_why">New words count after three uses. Nothing is learned from passwords or private browser tabs, and it all stays on this phone.</string>
+    <string name="setting_learn_why">New words count after three uses, and words you correct after speaking count after two. Nothing is learned from passwords or private browser tabs, and it all stays on this phone.</string>
     <string name="forget">Forget everything learned</string>
-    <string name="forget_ask">Forget your words and where your thumbs land? This can\'t be undone.</string>
+    <string name="forget_ask">Forget your words, what you corrected after speaking and where your thumbs land? This can\'t be undone.</string>
     <string name="forget_yes">Forget</string>
     <string name="forget_done">Forgotten</string>
     <string name="speech_preparing">One moment</string>
@@ -26,7 +26,7 @@
     <string name="speech_downloading">Android is downloading your language. Try again soon.</string>
     <string name="speech_no_language">This phone can\'t recognize your language offline</string>
     <string name="speech_missing">This phone has no offline speech recognition</string>
-    <string name="speech_failed">That didn\'t work. Tap to try again.</string>
+    <string name="speech_failed">That didn\'t work. Tap to try again. (%d)</string>
     <string name="microphone_allowed">Tap the microphone again to talk.</string>
     <string name="microphone_refused">Without the microphone the keyboard can\'t write what you say. You can allow it in Android\'s settings.</string>
 

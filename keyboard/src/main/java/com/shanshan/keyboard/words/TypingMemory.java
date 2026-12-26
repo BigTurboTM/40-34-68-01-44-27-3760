@@ -14,6 +14,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -23,8 +24,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * What this device knows about typing: the dictionary, which words follow each other in English, what its user has typed, and
- * where the user's thumbs land. The last two are kept in files. Nothing of it may ever get into the log.
+ * What this device knows about typing: the dictionary, which words follow each other in English, what its user has typed,
+ * where the user's thumbs land, and what the user's speech is mistaken for. The last three are kept in files. Nothing of it may ever get into the log.
  */
 public final class TypingMemory {
     private static final String TAG = "TypingMemory";
@@ -34,9 +35,10 @@ public final class TypingMemory {
 
     private final Context context;
     // Never part of a backup by Android, which would take them to Google's servers
-    private final AtomicFile wordsFile, aimFile;
+    private final AtomicFile wordsFile, aimFile, heardFile;
     private final ScheduledExecutorService saver = startWorker("Typing memory");
     private final Aim aim = new Aim();
+    private final HeardWords heardWords = new HeardWords();
 
     private volatile WordFixer fixer;
     private volatile WordPredictor predictor;
@@ -56,6 +58,7 @@ public final class TypingMemory {
         this.context = context;
         wordsFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "learned-words.json"));
         aimFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "thumbs.json"));
+        heardFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "heard-words.json"));
     }
 
     private static ScheduledExecutorService startWorker(String name) {
@@ -83,6 +86,7 @@ public final class TypingMemory {
             WordPredictor newPredictor = new WordPredictor(new WordModel(model), newLearned);
             newFixer.setContext(newLearned, newPredictor);
             readAim();
+            readHeard();
             learned = newLearned;
             fixer = newFixer;
             predictor = newPredictor;
@@ -110,6 +114,16 @@ public final class TypingMemory {
             }
         } catch (IOException | JSONException e) {
             Log.w(TAG, "Where the thumbs land can't be read: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void readHeard() {
+        try {
+            if (heardFile.getBaseFile().exists()) {
+                heardWords.read(new JSONObject(new String(heardFile.readFully(), StandardCharsets.UTF_8)));
+            }
+        } catch (IOException | JSONException e) {
+            Log.w(TAG, "The corrected speech can't be read: " + e.getClass().getSimpleName());
         }
     }
 
@@ -176,6 +190,37 @@ public final class TypingMemory {
         }
     }
 
+    // Speech
+
+    /**
+     * What was probably said.
+     *
+     * @param guesses what a speech recognizer heard, the best guess first
+     * @param before  the text in front of it
+     */
+    public String understand(List<String> guesses, String before) {
+        if (predictor == null || guesses.get(0).isEmpty()) {
+            return guesses.get(0);
+        }
+        List<String> words = HeardWords.words(before);
+        words = words.subList(Math.max(0, words.size() - 2), words.size());
+        String guess = HeardWords.choose(guesses, words, learned::contains, predictor);
+        return heardWords.fix(guess, words, predictor);
+    }
+
+    /** Learns from corrections. See {@link HeardWords#learn(String, String, String, String)}. */
+    public void learnSpeech(String heard, String written, String before, String field) {
+        if (learned != null && learning) {
+            heardWords.learn(heard, written, before, field);
+            saveSoon();
+        }
+    }
+
+    /** Words that were corrected in the user's speech, for a recognizer that takes hints. */
+    public ArrayList<String> speechHints() {
+        return heardWords.hints();
+    }
+
     // Files
 
     public synchronized void saveSoon() {
@@ -202,6 +247,7 @@ public final class TypingMemory {
         try {
             write(wordsFile, learned.save());
             write(aimFile, aim.toJson().toString());
+            write(heardFile, heardWords.toJson().toString());
         } catch (IOException | JSONException e) {
             Log.w(TAG, "What was learned can't be saved: " + e.getClass().getSimpleName());
         }
@@ -229,6 +275,7 @@ public final class TypingMemory {
         aim.forget();
         if (learned != null) {
             learned.forget();
+            heardWords.forget();
             save();
         }
     }
