@@ -42,9 +42,9 @@ public class MotionTest {
     @Test
     public void aPulledKeyFollowsTheFingerAndSpringsBack() {
         Motion motion = new Motion(true, 3);
-        motion.pull(KEY, .1f, false, 0, false, 1000);
+        motion.pull(KEY, .1f, 0, false, 1000);
         float near = motion.way(KEY, 1000);
-        motion.pull(KEY, .6f, false, 1, true, 1010);
+        motion.pull(KEY, .6f, 1, true, 1010);
         float far = motion.way(KEY, 1010);
         assertTrue("it follows at once", near > .08f && far > near);
         assertTrue("but less the farther it goes", far < .4f);
@@ -58,7 +58,7 @@ public class MotionTest {
         assertTrue("too far the other way", motion.way(KEY, 2140) < 0 && motion.swipe(KEY, 2140) < 0);
         assertEquals(0, motion.way(KEY, 2500), 0);
         assertFalse(motion.isMoving(2500));
-        motion.pull(KEY, -.6f, false, 0, false, 3000);
+        motion.pull(KEY, -.6f, 0, false, 3000);
         assertTrue("this way there is no symbol", motion.way(KEY, 3000) < 0 && motion.way(KEY, 3000) > -far / 2);
     }
 
@@ -82,7 +82,7 @@ public class MotionTest {
         assertEquals(1, motion.word(0, "you", 1000), 0);
         motion.turnPage(1000);
         assertEquals(1, motion.page(1000), 0);
-        motion.pull(KEY, .5f, false, 1, true, 1000);
+        motion.pull(KEY, .5f, 1, true, 1000);
         assertEquals(0, motion.way(KEY, 1000), 0);
         assertEquals("the symbol still shows", 1, motion.swipe(KEY, 1000), 0);
         motion.endPull(KEY, 1000);

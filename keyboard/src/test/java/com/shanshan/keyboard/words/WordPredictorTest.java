@@ -31,7 +31,7 @@ public class WordPredictorTest {
     }
 
     private List<String> predict(List<String> before, String start, int limit) {
-        return predictor.predict(before, start, before != null && before.isEmpty(), limit).words;
+        return predictor.predict(before, start, before != null && before.isEmpty(), limit);
     }
 
     @Test
@@ -59,7 +59,7 @@ public class WordPredictorTest {
         assertEquals("Monday", predict(null, "mond", 3).get(0));
         assertTrue(predict(null, "i'", 3).contains("I'm"));
         assertTrue(predict(null, "TH", 3).contains("THE"));
-        assertEquals("the", predictor.predict(START, "", false, 50).words.stream().filter("the"::equalsIgnoreCase).findAny().get());
+        assertEquals("the", predictor.predict(START, "", false, 50).stream().filter("the"::equalsIgnoreCase).findAny().get());
     }
 
     @Test
@@ -73,15 +73,6 @@ public class WordPredictorTest {
         assertTrue(predict(Arrays.asList("the", "apollo"), "", 3).contains("host"));
         // English still counts
         assertEquals("you", predict(Collections.singletonList("thank"), "", 3).get(0));
-    }
-
-    @Test
-    public void onlyLikelyWordsAreSure() {
-        List<String> before = Arrays.asList("in", "the");
-        assertFalse(predictor.predict(before, "", false, 3).isSure);
-        assertFalse("saves one letter", predictor.predict(before, "windo", false, 3).isSure);
-        assertTrue(predictor.predict(Collections.singletonList("happy"), "birt", false, 3).isSure);
-        assertFalse(predictor.predict(null, "xqz", false, 3).isSure);
     }
 
     @Test

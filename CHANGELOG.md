@@ -2,6 +2,11 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.13
+
+- **No word on the space bar.** Words are taken from the bar above the keys, so the space bar only types a space, and swiping up on it
+  types nothing. `Suggestions.sure` and `WordPredictor.Guesses` are gone.
+
 ## 0.2.11
 
 - **See-through.** The keyboard is dark frosted glass, and what the app draws behind it shows through. The system does the blur. How

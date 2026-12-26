@@ -76,8 +76,8 @@ If the system wants a key that changes to another keyboard, it comes after the f
   still waiting is typed first, as a capital.
 - **A touch in the room under the keys is for the nearest key of the last row**, because thumbs that reach low land there. So do
   swipes to leave the app and fingers that hold the phone. So it types when the finger lifts or the next one lands, if that is within
-  400 ms. It never holds a key, never types a symbol or a word by swiping, and the device ticks as it types, not as the finger lands.
-- **A swipe up from the last row or from below it types nothing**, from 42 % of the key's height on, unless it takes the word on Space.
+  400 ms. It never holds a key, never types a symbol by swiping, and the device ticks as it types, not as the finger lands.
+- **A swipe up from the last row or from below it types nothing**, from 42 % of the key's height on.
   So keys in the last row always wait. If the system takes a touch away, nothing is typed
   either, unless the finger was still: less than 8 dp from where it landed. That was a tap.
 - Swipes from the left and right edge are for the keys, not for the system's way back.
@@ -115,7 +115,7 @@ q w e r t y u i o p     a s d f g h j k l     z x c v b n m     , .
 ! @ # $ % ^ & * ( )     _ + { } | : " ~ ?
 ```
 
-- It needs 42 % of the key's height. A swipe up on Space, for the word that is shown there, needs 55 %, because a word by mistake costs more.
+- It needs 42 % of the key's height.
 - The first quarter of the way does nothing, because thumbs roll a millimeter or two while they tap.
 - It has to go farther down than sideways.
 - Once far enough, it stays one until the finger is back at about 62 % of the way, because fingers slip as they lift.
@@ -180,7 +180,7 @@ touch feedback turned off.
 
 - The bar has three places of the same size, which never move.
 - A tap takes a word. A swipe away, farther than the bar is high, dismisses it.
-- A word that is probably right is also on the space bar, with a small arrow above it. A swipe up takes it.
+- Nothing is suggested on the space bar.
 - The bar isn't there in fields for passwords, email and web addresses, numbers, phone numbers and dates, and not where the app
   says that it wants no suggestions.
 
@@ -197,8 +197,6 @@ take the place of that space.
 
 **Capitals.** The next word has one if the next letter would. A word that was begun with two or more capitals goes on in them, and
 so do all words with caps lock. Names are written the way the user writes them.
-
-**A word is sure** if it has at least 60 % of the chances of all words with this start, and saves two letters or more.
 
 **Nothing is suggested** if something is selected, or if the cursor is in front of a letter or digit.
 

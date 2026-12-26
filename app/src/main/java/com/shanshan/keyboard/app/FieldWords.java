@@ -15,7 +15,6 @@ import com.shanshan.keyboard.words.Passage;
 import com.shanshan.keyboard.words.Passage.Word;
 import com.shanshan.keyboard.words.TypingMemory;
 import com.shanshan.keyboard.words.WordFixer;
-import com.shanshan.keyboard.words.WordPredictor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -74,7 +73,6 @@ final class FieldWords implements Suggestions, Aim.Language {
         /** For the word at the cursor, or null. */
         Word typing;
         List<String> likely = Collections.emptyList();
-        boolean isSure;
     }
 
     /** Fixes leave space for the word that is being typed, or for the next one. */
@@ -128,7 +126,6 @@ final class FieldWords implements Suggestions, Aim.Language {
     };
     private volatile int asked;
     private List<Offer> offers = Collections.emptyList();
-    private Offer sure;
     /** Shown in place of the suggestions, or null. Nothing is suggested or fixed meanwhile. */
     private String notice;
 
@@ -210,7 +207,7 @@ final class FieldWords implements Suggestions, Aim.Language {
         handler.removeCallbacks(lookAgain);
         left = true;
         asked++;
-        show(Collections.emptyList(), null);
+        show(Collections.emptyList());
     }
 
     /** The field or its cursor may have changed. */
@@ -320,7 +317,7 @@ final class FieldWords implements Suggestions, Aim.Language {
         if (found == null || found.getSelectionStart() < 0) {
             asked++;
             left = true;
-            show(Collections.emptyList(), null);
+            show(Collections.emptyList());
             return false;
         }
         String all = found.getText().toString();
@@ -452,7 +449,7 @@ final class FieldWords implements Suggestions, Aim.Language {
     private void update() {
         int number = ++asked;
         if (!wanted || notice != null || left || isSelection || !memory.isLoaded()) {
-            show(Collections.emptyList(), null);
+            show(Collections.emptyList());
             return;
         }
         Passage passage = this.passage;
@@ -490,11 +487,10 @@ final class FieldWords implements Suggestions, Aim.Language {
         Word typing = canType ? passage.wordAtCursor() : null;
         if (typing != null) {
             List<String> before = passage.sentenceBefore(typing);
-            WordPredictor.Guesses guesses = memory.predict(before, typing.text, capital, MAX);
+            List<String> guesses = memory.predict(before, typing.text, capital, MAX);
             findings.typing = typing;
             // No word goes on like this, so something else may have been meant
-            findings.likely = guesses.words.isEmpty() ? fixesFor(before, typing.text) : guesses.words;
-            findings.isSure = guesses.isSure;
+            findings.likely = guesses.isEmpty() ? fixesFor(before, typing.text) : guesses;
             if (locked && typing.text.isEmpty()) {
                 findings.likely = new ArrayList<>(findings.likely);
                 findings.likely.replaceAll(word -> word.toUpperCase(Locale.ROOT));
@@ -584,19 +580,16 @@ final class FieldWords implements Suggestions, Aim.Language {
         if (undoLast) {
             now.add(undo);
         }
-        String sureWord = found.isSure ? found.likely.get(0) : null;
-        show(now, sureWord == null ? null : new Offer(found.typing, sureWord, true, generation, sureWord));
+        show(now);
     }
 
-    private void show(List<Offer> now, Offer nowSure) {
-        boolean changed = now.size() != offers.size()
-                || !Objects.equals(nowSure == null ? null : nowSure.label, sure == null ? null : sure.label);
+    private void show(List<Offer> now) {
+        boolean changed = now.size() != offers.size();
         for (int i = 0; !changed && i < now.size(); i++) {
             changed = !now.get(i).label.equals(offers.get(i).label);
         }
         // The same words can be at other places now
         offers = now;
-        sure = nowSure;
         if (changed) {
             onChange.run();
         }
@@ -614,7 +607,7 @@ final class FieldWords implements Suggestions, Aim.Language {
             handler.removeCallbacks(look);
             handler.removeCallbacks(lookAgain);
             asked++;
-            show(Collections.emptyList(), null);
+            show(Collections.emptyList());
         }
         onChange.run();
     }
@@ -627,11 +620,6 @@ final class FieldWords implements Suggestions, Aim.Language {
     @Override
     public List<? extends Suggestion> all() {
         return offers;
-    }
-
-    @Override
-    public Suggestion sure() {
-        return sure;
     }
 
     @Override

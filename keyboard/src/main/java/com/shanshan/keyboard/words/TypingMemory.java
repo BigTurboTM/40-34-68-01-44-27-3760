@@ -133,7 +133,7 @@ public final class TypingMemory {
     // Words. All of these need the words to be loaded.
 
     /** See {@link WordPredictor#predict}. */
-    public WordPredictor.Guesses predict(List<String> before, String start, boolean capital, int limit) {
+    public List<String> predict(List<String> before, String start, boolean capital, int limit) {
         return predictor.predict(before, start, capital, limit);
     }
 
