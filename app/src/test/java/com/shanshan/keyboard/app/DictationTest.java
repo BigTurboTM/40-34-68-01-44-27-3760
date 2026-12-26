@@ -79,7 +79,6 @@ public class DictationTest {
         info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
         words.start(info, false);
         dictation = new Dictation(service, words, () -> { });
-        dictation.setField(info);
     }
 
     private ShadowSpeechRecognizer recognizer() {
@@ -128,11 +127,11 @@ public class DictationTest {
         start("en-US");
         assertEquals("Listening", words.notice());
         hears("can you");
-        shows("Can you");
+        shows("can you");
         assertTrue(isUncertain());
         hears("can you order");
-        understands("can you order me a coffee?");
-        shows("Can you order me a coffee?");
+        understands("Can you order me a coffee?");
+        shows("can you order me a coffee");
         assertFalse(isUncertain());
     }
 
@@ -144,7 +143,7 @@ public class DictationTest {
         hears("order");
         understands("order me a coffee");
         understands("please");
-        shows("I am late. Order me a coffee please");
+        shows("I am late order me a coffee please");
     }
 
     @Test
@@ -154,7 +153,7 @@ public class DictationTest {
         recognizer().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH);
         assertFalse(dictation.isOn());
         assertNull(words.notice());
-        shows("Hello");
+        shows("hello");
     }
 
     @Test
@@ -164,7 +163,7 @@ public class DictationTest {
         dictation.toggle();
         assertFalse(dictation.isOn());
         understands("see you soon");
-        shows("See you soon");
+        shows("see you soon");
         assertFalse(isUncertain());
         assertNull(words.notice());
     }
@@ -175,7 +174,7 @@ public class DictationTest {
         hears("see you");
         dictation.toggle();
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
-        shows("See you");
+        shows("see you");
         assertFalse(isUncertain());
     }
 
@@ -186,9 +185,9 @@ public class DictationTest {
         ShadowSpeechRecognizer before = recognizer();
         dictation.interrupt();
         write("!");
-        shows("See you!");
+        shows("see you!");
         before.triggerOnResults(said("see you soon"));
-        shows("See you!");
+        shows("see you!");
         assertFalse(dictation.isOn());
     }
 
@@ -214,13 +213,23 @@ public class DictationTest {
     }
 
     @Test
+    public void marksAloneAreNothing() {
+        start("en-US");
+        hears("?");
+        shows("");
+        understands("...");
+        shows("");
+        assertFalse(dictation.isOn());
+    }
+
+    @Test
     public void replacesTheSelection() {
         write("Hi Bob");
         Selection.setSelection(field.text, 3, 6);
         start("en-US");
         hears("Robin");
         understands("Robin");
-        shows("Hi Robin");
+        shows("Hi robin");
     }
 
     @Test
@@ -259,7 +268,6 @@ public class DictationTest {
     private void interruptAndStart() {
         dictation.interrupt();
         dictation = new Dictation(service, words, () -> { });
-        dictation.setField(info);
         start("en-US");
     }
 
