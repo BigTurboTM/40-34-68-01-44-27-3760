@@ -137,9 +137,15 @@ touch feedback turned off.
 
 ## Look
 
-- Frosted glass keys on a dark ground. They bend the light at their edges.
-- One large, soft glow from above, in the wallpaper's two main colors: a strong one left of the middle, and one about half as
-  strong on the right. It doesn't move.
+- The keyboard is a street in the rain, and the keys are tiles of frosted glass on it. They bend the light at their edges.
+- The ground reflects what is above the keyboard: upside down, blurred, drawn out into streaks, and dark between the lights. The
+  streaks show 88 % of the height of what is above. At the top the blur is 4.5 % of that height, and 10 % at the lower edge.
+- What it reflects is one of these:
+  - **The screen**, if the user turned that on. At most 60 pictures a second are worked out, and only while something changes. The light
+    glides from one to the next at the screen's full rate, so it never moves in steps. With battery saver on, there are 10 a second.
+  - **A few street lights** at night otherwise, in the one or two strongest colors of the app's icon, and a dim warm one. If the
+    icon has no colors, they come from the wallpaper. They stand still, and take 500 ms to change with the app.
+- Where an app forbids recording, and where a password is typed, there is nothing to see. The street lights are used there too.
 - The light never gets so bright that white letters are hard to read: 4.5 to 1.
 - A touched key is the light at its place, bright enough for dark text.
 - The font is Inter Medium. Letters are 5.2 units, names of keys 3, symbols above letters 3, suggestions 4.

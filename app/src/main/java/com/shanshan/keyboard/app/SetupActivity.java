@@ -46,6 +46,16 @@ public final class SetupActivity extends Activity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
+        CompoundButton screenLight = this.<Switch>findViewById(R.id.screen_light);
+        screenLight.setChecked(Settings.of(this).getBoolean(Settings.SCREEN_LIGHT, false));
+        screenLight.setOnCheckedChangeListener((view, on) -> {
+            Settings.of(this).edit().putBoolean(Settings.SCREEN_LIGHT, on).apply();
+            if (on) {
+                ScreenLight.start(this);
+            } else {
+                ScreenLight.stop(this);
+            }
+        });
         SeekBar lift = findViewById(R.id.lift);
         lift.setProgress(Settings.lift(this));
         lift.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {

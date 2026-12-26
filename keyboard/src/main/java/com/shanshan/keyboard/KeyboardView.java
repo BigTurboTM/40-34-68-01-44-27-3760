@@ -138,6 +138,11 @@ public final class KeyboardView extends View {
     /** Keys with a name instead of a character are a little darker. */
     private static final float KEY = 1.05f, NAMED_KEY = .85f;
 
+    /** The size of a picture for {@link #setPicture}. */
+    public static final int PICTURE_WIDTH = Reflection.SOURCE_WIDTH, PICTURE_HEIGHT = Reflection.SOURCE_HEIGHT;
+    /** How long the light takes to change its colors with the app. */
+    private static final int NEW_TINT_MS = 500;
+
     private final KeyReceiver receiver;
     private Tint tint = Tint.NONE;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -170,7 +175,13 @@ public final class KeyboardView extends View {
     /** The bar with suggestions, or empty. */
     private final RectF barBounds = new RectF();
     private final GlassKeys glass = new GlassKeys();
+    /** Guards itself, because pictures come on another thread. */
     private final Reflection light = new Reflection();
+    /** The light comes from {@link #setPicture} and not from the tint. */
+    private volatile boolean hasPicture;
+    /** The light is on its way to the last picture since then, and takes this long. */
+    private long glideStart;
+    private int glideMs = 1;
 
     private final SparseArray<Finger> fingers = new SparseArray<>();
     /** A key whose finger is gone already, or null. */
@@ -213,9 +224,60 @@ public final class KeyboardView extends View {
     }
 
     public void setTint(Tint tint) {
+        if (tint.equals(this.tint)) {
+            return;
+        }
         this.tint = tint;
-        light.follow(tint.picture(), 1);
-        arrange();
+        synchronized (light) {
+            if (!hasPicture) {
+                light.follow(tint.picture(), 1);
+                light.render();
+                show(GlassKeys.light(light), NEW_TINT_MS);
+            }
+        }
+    }
+
+    /** Goes back to the colors of the tint. */
+    public void clearPicture() {
+        synchronized (light) {
+            if (hasPicture) {
+                hasPicture = false;
+                light.follow(tint.picture(), 1);
+                light.render();
+                show(GlassKeys.light(light), NEW_TINT_MS);
+            }
+        }
+    }
+
+    /**
+     * Lights the keys with what is above them. Can be called on any thread, and works the light out on that one.
+     *
+     * @param picture opaque ARGB, {@link #PICTURE_WIDTH} by {@link #PICTURE_HEIGHT}
+     * @param ms      how long the light takes to get there: the time until the next picture, so that it never stops
+     */
+    public void setPicture(int[] picture, int ms) {
+        synchronized (light) {
+            boolean first = !hasPicture;
+            hasPicture = true;
+            if (light.follow(picture, 1) || first) {
+                light.render();
+                GlassKeys.Light next = GlassKeys.light(light);
+                handler.post(() -> {
+                    // Unless the picture was cleared in the meantime
+                    if (hasPicture) {
+                        show(next, first ? NEW_TINT_MS : ms);
+                    }
+                });
+            }
+        }
+    }
+
+    /** It doesn't glide while nobody sees it. */
+    private void show(GlassKeys.Light next, int ms) {
+        glass.show(next, isShown() && ValueAnimator.areAnimatorsEnabled());
+        glideStart = SystemClock.uptimeMillis();
+        glideMs = ms;
+        invalidate();
     }
 
     /** Shows the keys for a text field, starting with the first page. */
@@ -356,9 +418,12 @@ public final class KeyboardView extends View {
             top += height + gap;
         }
         glass.place(getWidth(), getHeight(), keyBounds, u, KEY_RADIUS * u);
-        light.setPlace(getWidth() / u, getHeight() / u, 1, 0);
-        light.render();
-        glass.show(light);
+        synchronized (light) {
+            if (light.setPlace(getWidth() / u, getHeight() / u, 1, 0)) {
+                light.render();
+                glass.show(GlassKeys.light(light), false);
+            }
+        }
         // A swipe from the screen's edge would go back, and take the letter from a thumb that lands there
         setSystemGestureExclusionRects(Collections.singletonList(
                 new Rect(0, (int) keyBounds.get(0).top, getWidth(), (int) Math.ceil(bottom))));
@@ -389,12 +454,14 @@ public final class KeyboardView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        long now = SystemClock.uptimeMillis();
+        float glide = Math.min(1, (float) (now - glideStart) / glideMs);
+        glass.glide(glide);
         canvas.drawColor(tint.panel);
         glass.drawGround(canvas);
-        long now = SystemClock.uptimeMillis();
         drawKeys(canvas, now);
         drawSuggestions(canvas, now);
-        if (motion.isMoving(now)) {
+        if (motion.isMoving(now) || glide < 1) {
             postInvalidateOnAnimation();
         }
     }
