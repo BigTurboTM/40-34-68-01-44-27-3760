@@ -219,8 +219,8 @@ The 5 minutes are a guess.
 - **Speech is recognized in the app**, never on a server, with [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
   by NVIDIA. It only knows English. On recordings of many speakers 9 to 10 of 100 words were wrong. The sound is only in memory, until
   it is written down.
-- The model takes about 700 MB of memory. It is loaded at the tap, while the sound is already taken in, and let go a minute after
-  the end.
+- The model takes about 900 MB of memory. 670 of them are the file itself, which the phone can drop and read again. It is loaded at
+  the tap, while the sound is already taken in, and let go a minute after the end.
 - The permission for the microphone is asked for at the first tap.
 - Words are in the field as soon as they are heard, underlined until they are certain.
 - It goes on through pauses. It ends after 20 seconds without a word, or when a key is typed, the cursor goes elsewhere or the
