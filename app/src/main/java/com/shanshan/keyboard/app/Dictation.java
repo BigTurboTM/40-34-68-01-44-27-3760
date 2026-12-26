@@ -49,6 +49,10 @@ final class Dictation implements Microphone {
     /** How long nothing has to be said until it stops by itself. Long enough to think about the next sentence. */
     static final int SILENCE_MS = 20_000;
     private static final String OPENING = "([{\u201c\u2018/";
+    /** They belong to the word in front of them. */
+    private static final String CLOSING = ",.!?;:)]}%/\u2026\u201d\u2019";
+    /** They do too, unless there is a space in front of them. */
+    private static final String EITHER = "\"'-*_~`\u2010\u2011\u2012\u2013\u2014\u2015";
 
     private final InputMethodService service;
     private final FieldWords words;
@@ -67,6 +71,8 @@ final class Dictation implements Microphone {
     private String raw = "";
     /** What goes in front of them, and the text before that. */
     private String space = "", before = "";
+    /** What goes behind them, and the text after that, up to the end of the line. */
+    private String spaceAfter = "", after = "";
     private float loudness;
 
     /** @param onChange called when it starts or stops listening, or when it gets louder or quieter */
@@ -230,10 +236,10 @@ final class Dictation implements Microphone {
             return;
         }
         if (heard.isEmpty()) {
-            lookBefore(to);
+            lookAround(to);
         }
         String text = speech.understand(plain, certainties, before);
-        String written = text.isEmpty() || text.startsWith(",") ? text : space + text;
+        String written = text.isEmpty() ? "" : (text.startsWith(",") ? "" : space) + text + spaceAfter;
         raw = String.join(" ", plain);
         if (certain) {
             to.commitText(written, 1);
@@ -247,11 +253,18 @@ final class Dictation implements Microphone {
         }
     }
 
-    private void lookBefore(InputConnection to) {
+    private void lookAround(InputConnection to) {
         CharSequence found = to.getTextBeforeCursor(FieldSpeech.LEAD, 0);
         before = found == null ? "" : found.toString();
         String last = before.isEmpty() ? "" : before.substring(before.length() - 1);
         space = last.isEmpty() || Character.isWhitespace(last.charAt(0)) || OPENING.contains(last) ? "" : " ";
+
+        found = to.getTextAfterCursor(FieldSpeech.LEAD, 0);
+        after = found == null ? "" : found.toString().split("\\R", 2)[0];
+        String next = after.isEmpty() ? "" : after.substring(0, 1);
+        boolean fits = next.isEmpty() || Character.isWhitespace(next.charAt(0)) || CLOSING.contains(next)
+                || EITHER.contains(next) && !space.isEmpty();
+        spaceAfter = fits ? "" : " ";
     }
 
     /** Stops at once and keeps what was heard. */

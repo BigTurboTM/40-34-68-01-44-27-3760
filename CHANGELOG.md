@@ -2,6 +2,10 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.17
+
+- **Speech between words.** Words that are spoken in front of another word get a space behind them, too.
+
 ## 0.2.16
 
 - **A speech model of its own.** The app comes with NVIDIA's Parakeet and no longer uses the system's recognizer, which often gave up.

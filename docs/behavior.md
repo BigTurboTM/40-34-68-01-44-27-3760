@@ -225,7 +225,9 @@ The 5 minutes are a guess.
 - Words are in the field as soon as they are heard, underlined until they are certain.
 - It goes on through pauses. It ends after 20 seconds without a word, or when a key is typed, the cursor goes elsewhere or the
   keyboard goes away. What was heard so far stays. After the second tap the last words can take a moment.
-- A space goes in front if the text needs one.
+- A space goes in front if the text needs one, and one behind if a word follows, so that words can be added between two others. No
+  space goes in front of a mark that ends something, such as a comma or a closing bracket. Straight quotes and dashes only get one
+  if there is a space or nothing before the cursor.
 - **No grammar is added.** Everything is lowercase, names and the start of a sentence too, except the word "I", also in "I'm".
   Apostrophes and commas are the only punctuation. Dashes and dots between words become a space. Marks inside a number (10:30,
   3.5) or an address (example.com) stay.
