@@ -2,6 +2,12 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.6
+
+- **Rainy street.** The ground reflects street lights in the colors of the app's icon, instead of one large glow from the wallpaper.
+- **Light from the screen.** A switch, off at first: the ground reflects what is above the keyboard. The light glides between
+  pictures at the screen's full rate, where Moonlight's moved in steps.
+
 ## 0.2
 
 - **Words.** The bar above the letters suggests the word that is being typed or the next one, and offers fixes for typos. The

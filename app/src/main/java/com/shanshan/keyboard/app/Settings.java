@@ -8,6 +8,8 @@ import com.shanshan.keyboard.KeyboardView;
 final class Settings {
     /** Whether they are on, which all are at first. */
     static final String VIBRATE = "vibrate", SWIPE = "swipe_for_symbols", LEARN = "learn";
+    /** Off at first, because it lets the app see the screen. */
+    static final String SCREEN_LIGHT = "screen_light";
 
     /** How much higher the keys are than they have to be, in units. */
     static final String LIFT = "lift";

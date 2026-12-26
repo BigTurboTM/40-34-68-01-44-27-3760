@@ -116,4 +116,11 @@ public class ReflectionTest {
         assertTrue(red(streak(.5f, .5f)) < 40);
         assertEquals(0xFF, streak(.5f, .5f) >>> 24);
     }
+
+    @Test
+    public void onlyANewPlaceNeedsNewLight() {
+        assertTrue(reflection.setPlace(100, 80, 1, 0));
+        assertFalse(reflection.setPlace(100, 80, 1, 0));
+        assertTrue(reflection.setPlace(100, 90, 1, 0));
+    }
 }
