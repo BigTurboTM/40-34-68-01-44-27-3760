@@ -16,11 +16,18 @@ public interface Suggestions {
         }
 
         boolean isSame(Suggestion other) {
-            return other != null && label.equals(other.label);
+            return other != null && label.equals(other.label) && getClass() == other.getClass();
         }
     }
 
-    /** What the bar shows, at most {@link #MAX}. */
+    /** Pastes what was copied. It has a sign in front, to tell it from a word. */
+    class Paste extends Suggestion {
+        public Paste(String label) {
+            super(label);
+        }
+    }
+
+    /** What the bar shows, at most {@link #MAX}. Null leaves a place empty. */
     List<? extends Suggestion> all();
 
     /** Whether this one was chosen and is on its way. */

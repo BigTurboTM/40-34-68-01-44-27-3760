@@ -535,6 +535,25 @@ public class KeyboardViewTest {
         typed("t");
     }
 
+    @Test
+    public void whatWasCopiedIsInTheMiddle() {
+        Words words = new Words();
+        words.all.add(null);
+        words.all.add(new Suggestions.Paste("Paste"));
+        view.setSuggestions(words);
+        layOut();
+        RectF paste = view.boundsOfSuggestion("Paste");
+        draw();
+        // Nothing is on the left of it
+        touch(MotionEvent.ACTION_DOWN, paste.left - 20, paste.centerY());
+        touch(MotionEvent.ACTION_UP, paste.left - 20, paste.centerY());
+        assertNull(words.chosen);
+        touch(MotionEvent.ACTION_DOWN, paste.centerX(), paste.centerY());
+        draw();
+        touch(MotionEvent.ACTION_UP, paste.centerX(), paste.centerY());
+        assertTrue(words.chosen instanceof Suggestions.Paste);
+    }
+
     private static final class Listener implements Microphone {
         boolean on;
 

@@ -9,6 +9,11 @@ What changed in how the keyboard behaves, for projects that keep their own copy.
 - **Own words in speech.** Where the model isn't certain, a rare word that the user has typed before takes the place of one that sounds
   like it.
 
+## 0.2.15
+
+- **Paste from the bar.** What was copied in the last 5 minutes can be pasted with the middle suggestion, also images where the text
+  field takes them. It is gone once something is typed. `Suggestions.all` can have empty places now, which are null.
+
 ## 0.2.14
 
 - **Speech to text goes on.** It no longer stops at the first pause, or when the system's recognizer gives up. It stops after 20
