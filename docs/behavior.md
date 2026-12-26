@@ -137,7 +137,7 @@ The 42 % and 55 % are guesses that haven't been confirmed on a phone.
 
 - **Enter** shows what it does in this field: Go, Search, Send, Next, Done or Back. Otherwise it is a new line.
 - **Backspace** deletes the selection, or what looks like one character, so an emoji goes at once.
-- **The globe** changes to the next keyboard. Held, it shows all of them.
+- No key changes to another keyboard. A tap on it by mistake left this one. Android has its own ways to change it.
 - Terminals and games that have no text field get real key presses.
 
 ## Motion

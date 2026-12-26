@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- There is no key for the next keyboard, but without this attribute the switch keys of other keyboards could skip this one -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="com.shanshan.keyboard.app.SetupActivity"
     android:supportsSwitchingToNextInputMethod="true">

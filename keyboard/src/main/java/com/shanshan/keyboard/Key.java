@@ -86,8 +86,6 @@ public final class Key {
         add(Kind.ACTION, "Up", "\u2191");
         add(Kind.ACTION, "Right", "\u2192");
         add(Kind.ACTION, "Down", "\u2193");
-        // Drawn as a globe
-        add(Kind.ACTION, "Switch", "");
         add(Kind.MODIFIER, "Shift", "Shift");
         add(Kind.PAGE, "123", "123");
         add(Kind.PAGE, "abc", "abc");
@@ -108,7 +106,6 @@ public final class Key {
         }
     }
 
-    public static final Key SPACE = get("Space"), BACKSPACE = get("Bksp"), ENTER = get("Enter"), SHIFT = get("Shift"),
-            SWITCH = get("Switch");
+    public static final Key SPACE = get("Space"), BACKSPACE = get("Bksp"), ENTER = get("Enter"), SHIFT = get("Shift");
     static final Key SYMBOLS = get("123");
 }

@@ -123,7 +123,7 @@ public final class KeyboardService extends InputMethodService {
         if (!restarting) {
             dictation.interrupt();
             // An app can restart the field with every letter, and the page has to stay then
-            view.setPages(pagesFor(field, shouldOfferSwitchingToNextInputMethod()));
+            view.setPages(pagesFor(field));
         }
         memory.setLearning(settings.getBoolean(Settings.LEARN, true));
         view.setSuggestions(FieldWords.areWantedIn(field) ? words : null);
@@ -134,23 +134,23 @@ public final class KeyboardService extends InputMethodService {
         keys.start(field);
     }
 
-    static Pages pagesFor(EditorInfo field, boolean canSwitch) {
+    static Pages pagesFor(EditorInfo field) {
         int variation = field.inputType & InputType.TYPE_MASK_VARIATION;
         switch (field.inputType & InputType.TYPE_MASK_CLASS) {
             case InputType.TYPE_CLASS_NUMBER:
-                return Pages.number(canSwitch);
+                return Pages.number();
             case InputType.TYPE_CLASS_PHONE:
-                return Pages.phone(canSwitch);
+                return Pages.phone();
             case InputType.TYPE_CLASS_DATETIME:
-                return Pages.date(canSwitch);
+                return Pages.date();
             case InputType.TYPE_CLASS_TEXT:
                 if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
                         || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) {
-                    return Pages.email(canSwitch);
+                    return Pages.email();
                 }
-                return variation == InputType.TYPE_TEXT_VARIATION_URI ? Pages.address(canSwitch) : Pages.text(canSwitch);
+                return variation == InputType.TYPE_TEXT_VARIATION_URI ? Pages.address() : Pages.text();
             default:
-                return Pages.text(canSwitch);
+                return Pages.text();
         }
     }
 

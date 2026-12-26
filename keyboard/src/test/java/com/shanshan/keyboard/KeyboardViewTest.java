@@ -179,8 +179,8 @@ public class KeyboardViewTest {
 
     @Test
     public void keysAreInsideAndApart() {
-        for (Pages pages : new Pages[] {Pages.text(true), Pages.text(false), Pages.email(true), Pages.number(false),
-                Pages.phone(false), Pages.date(true)}) {
+        for (Pages pages : new Pages[] {Pages.text(), Pages.email(), Pages.number(),
+                Pages.phone(), Pages.date()}) {
             view.setPages(pages);
             layOut();
             for (List<List<Pages.Cell>> page : Arrays.asList(pages.first, pages.letters, pages.symbols)) {
@@ -507,7 +507,7 @@ public class KeyboardViewTest {
 
     @Test
     public void numbersAreTypedAtOnce() {
-        view.setPages(Pages.number(false));
+        view.setPages(Pages.number());
         layOut();
         RectF five = place("5");
         touch(MotionEvent.ACTION_DOWN, five.centerX(), five.centerY());
@@ -518,14 +518,6 @@ public class KeyboardViewTest {
         tap("abc");
         tap("q");
         typed("q");
-    }
-
-    @Test
-    public void theKeyForOtherKeyboardsIsOnlyThereWhenItIsNeeded() {
-        assertNull(view.boundsOf(Key.SWITCH));
-        view.setPages(Pages.text(true));
-        tap("Switch");
-        typed("Switch");
     }
 
     @Test
@@ -612,7 +604,7 @@ public class KeyboardViewTest {
         Words words = new Words("the", "they", "them");
         words.sure = words.all.get(0);
         view.setSuggestions(words);
-        for (Pages pages : new Pages[] {Pages.text(true), Pages.number(false), Pages.phone(false), Pages.date(false)}) {
+        for (Pages pages : new Pages[] {Pages.text(), Pages.number(), Pages.phone(), Pages.date()}) {
             view.setPages(pages);
             layOut();
             Bitmap picture = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
