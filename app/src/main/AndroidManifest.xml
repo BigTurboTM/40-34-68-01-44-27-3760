@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Never add the INTERNET permission: this app sees everything that is typed on the phone. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- For speech to text, which Android's recognizer on the phone does. It is only asked for at the first use. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Libraries can bring it along without a word. Newer versions of ONNX Runtime do, to report how they are used. -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+    <!-- For speech to text, which the app does itself. It is only asked for at the first use. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
-
-    <queries>
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
-        </intent>
-    </queries>
 
     <application
         android:allowBackup="false"

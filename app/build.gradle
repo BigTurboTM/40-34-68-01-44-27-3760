@@ -3,7 +3,7 @@ plugins {
 }
 
 // Raise this for every release: Android refuses to update to a lower number
-def build = 14
+def build = 16
 
 android {
     namespace 'com.shanshan.keyboard.app'
@@ -15,23 +15,35 @@ android {
         targetSdk 36
         versionCode build
         versionName "0.2.${build}"
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
     }
 
     buildTypes {
         debug {
             // So that it can be installed next to the released one
             applicationIdSuffix '.debug'
+            // For emulators
+            ndk {
+                abiFilters 'x86_64'
+            }
         }
         // Signed by .github/workflows/release.yml
         release {
             minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // So that the model can be used where it is, without a copy in memory
+        noCompress += 'onnx'
     }
 
     testOptions {
@@ -41,9 +53,32 @@ android {
 
 dependencies {
     implementation project(':keyboard')
+    implementation project(':speech')
+    // Don't raise this: from 1.29 on it wants access to the internet, and reports how it is used
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'androidx.test:core:1.7.0'
     testImplementation 'org.robolectric:robolectric:4.16'
     testImplementation 'org.mockito:mockito-core:5.19.0'
+}
+
+// The speech model is too big for the repository. Tests and debug versions do without it, unless -PspeechModel is given.
+def speechModel = tasks.register('fetchSpeechModel', Exec) {
+    def folder = layout.buildDirectory.dir('speech-model')
+    inputs.file rootProject.file('scripts/speech-model/fetch.sh')
+    outputs.dir folder
+    commandLine 'bash', rootProject.file('scripts/speech-model/fetch.sh'), folder.get().dir('speech').asFile
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.buildType == 'release' || project.hasProperty('speechModel')) {
+            variant.sources.assets.addStaticSourceDirectory(layout.buildDirectory.dir('speech-model').get().asFile.path)
+        }
+    }
+}
+tasks.configureEach {
+    if (name ==~ /merge(Release|Debug)Assets|.*[lL]int.*/ && (name.contains('Release') || project.hasProperty('speechModel'))) {
+        dependsOn speechModel
+    }
 }

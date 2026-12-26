@@ -15,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 
 import com.shanshan.keyboard.KeyboardView;
 import com.shanshan.keyboard.Pages;
+import com.shanshan.keyboard.speech.Ear;
 import com.shanshan.keyboard.words.TypingMemory;
 
 import java.util.concurrent.Executor;
@@ -29,6 +30,7 @@ public final class KeyboardService extends InputMethodService {
     private TextKeys keys;
     private Dictation dictation;
     private FieldSpeech speech;
+    private SpeechModel speechModel;
     private KeyboardView view;
     /** So that the keyboard follows the sliders in the settings. Android only keeps a weak reference to it. */
     private final SharedPreferences.OnSharedPreferenceChangeListener onSetting = (settings, name) -> {
@@ -48,8 +50,19 @@ public final class KeyboardService extends InputMethodService {
                 view.showSuggestions();
             }
         });
+        speechModel = new SpeechModel(this);
         speech = new FieldSpeech(this, memory, words, worker);
-        dictation = new Dictation(this, words, speech, () -> {
+        dictation = new Dictation(this, words, speech, new Dictation.Listening() {
+            @Override
+            public Ear start(Ear.Listener listener) {
+                return speechModel.listen(listener);
+            }
+
+            @Override
+            public void release() {
+                speechModel.release();
+            }
+        }, () -> {
             if (view != null) {
                 view.invalidate();
             }
@@ -74,6 +87,7 @@ public final class KeyboardService extends InputMethodService {
     public void onDestroy() {
         dictation.interrupt();
         speech.finish();
+        speechModel.stop();
         words.finish();
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(onWallpaper);

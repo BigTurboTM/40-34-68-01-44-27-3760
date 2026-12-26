@@ -323,6 +323,17 @@ final class LearnedWords {
         return words;
     }
 
+    /** Someone's words that aren't common in English. */
+    synchronized List<String> rareWords(WordPredictor predictor) {
+        List<String> words = new ArrayList<>();
+        for (String word : all.words.counts.keySet()) {
+            if (!predictor.areCommon(List.of(word), HeardWords.COMMON)) {
+                words.add(word);
+            }
+        }
+        return words;
+    }
+
     // Hold the lock while using what these return
 
     Followers words() {

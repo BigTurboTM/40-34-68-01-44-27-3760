@@ -1,0 +1,19 @@
+plugins {
+    id 'java-library'
+}
+
+// The same version as the one for Android in app/build.gradle
+def runtime = 'com.microsoft.onnxruntime:onnxruntime:1.28.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    // Whoever uses this brings the runtime for its system
+    compileOnly runtime
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation runtime
+}
