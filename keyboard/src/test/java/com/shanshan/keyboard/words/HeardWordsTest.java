@@ -2,9 +2,9 @@ package com.shanshan.keyboard.words;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 
 import org.json.JSONException;
-import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -17,7 +17,6 @@ import java.util.List;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class HeardWordsTest {
-    private final HeardWords heard = new HeardWords();
     private TestWords words;
 
     @Before
@@ -30,11 +29,11 @@ public class HeardWordsTest {
     }
 
     private void correct(String spoken, String now) {
-        heard.learn(spoken, spoken, "", now);
+        HeardWords.learn(words.learned, spoken, spoken, "", now);
     }
 
     private void writes(String expected, String spoken) {
-        assertEquals(expected, heard.fix(spoken, List.of(), words.predictor));
+        assertEquals(expected, HeardWords.fix(words.learned, spoken, List.of(), words.predictor));
     }
 
     @Test
@@ -101,7 +100,7 @@ public class HeardWordsTest {
         for (int i = 0; i < 2; i++) {
             correct("tell shaun hi", "tell shan hi");
         }
-        heard.learn("ask shaun", "ask shan", "", "ask shaun");
+        HeardWords.learn(words.learned, "ask shaun", "ask shan", "", "ask shaun");
         writes("ask shaun", "ask shaun");
     }
 
@@ -126,13 +125,36 @@ public class HeardWordsTest {
     @Test
     public void savesAndForgets() throws JSONException {
         correct("tell shaun hi", "tell shan hi");
-        assertFalse("it may be a secret", heard.toJson().toString().contains("shan"));
-        HeardWords again = new HeardWords();
-        again.read(new JSONObject(heard.toJson().toString()));
-        again.learn("tell shaun hi", "tell shaun hi", "", "tell shan hi");
-        heard.read(new JSONObject(again.toJson().toString()));
-        writes("ask shan", "ask shaun");
-        heard.forget();
+        assertFalse("it may be a secret", words.learned.save().contains("shan"));
+        LearnedWords again = new LearnedWords(words.fixer::isInDictionary, words.learned.save());
+        HeardWords.learn(again, "tell shaun hi", "tell shaun hi", "", "tell shan hi");
+        again = new LearnedWords(words.fixer::isInDictionary, again.save());
+        assertEquals("ask shan", HeardWords.fix(again, "ask shaun", List.of(), words.predictor));
+        again.forget();
+        assertEquals("ask shaun", HeardWords.fix(again, "ask shaun", List.of(), words.predictor));
+    }
+
+    @Test
+    public void takesBackWhatAnotherDeviceHasLearned() throws JSONException {
+        for (int i = 0; i < 6; i++) {
+            correct("tell shaun hi", "tell shan hi");
+        }
+        LearnedWords other = new LearnedWords(words.fixer::isInDictionary);
+        other.receive(words.learned.answer(other.ask()));
+        assertEquals("shan", other.meaning("shaun").words);
+        for (int i = 0; i < 5; i++) {
+            HeardWords.learn(other, "ask shaun", "ask shan", "", "ask shaun");
+        }
+        assertNull(other.meaning("shaun"));
+        words.learned.answer(other.receive(words.learned.answer(other.ask())));
         writes("ask shaun", "ask shaun");
+    }
+
+    @Test
+    public void readsWordsOfOlderVersions() throws JSONException {
+        words.learn("hi there");
+        String old = words.learned.save().replace(",\"heard\":{}", "");
+        assertFalse(old.contains("heard"));
+        assertNull(new LearnedWords(words.fixer::isInDictionary, old).meaning("shaun"));
     }
 }

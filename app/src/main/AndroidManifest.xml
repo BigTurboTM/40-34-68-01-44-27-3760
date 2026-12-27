@@ -31,6 +31,13 @@
                 android:resource="@xml/input_method" />
         </service>
 
+        <!-- For the user's own Moonlight app. It checks that it is signed with the same key. -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
         <activity
             android:name=".SetupActivity"
             android:exported="true"

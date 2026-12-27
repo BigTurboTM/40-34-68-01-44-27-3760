@@ -3,7 +3,7 @@
     <string name="app_name">Shanshan Keyboard</string>
 
     <string name="setup_turn_on">1. Turn it on</string>
-    <string name="setup_turn_on_why">Android warns that a keyboard can see what you type. This one has no access to the internet. It learns the words you use, but not from passwords, and they stay on this phone.</string>
+    <string name="setup_turn_on_why">Android warns that a keyboard can see what you type. This one has no access to the internet. It learns the words you use, but not from passwords, and only shares them with your Moonlight app.</string>
     <string name="setup_choose">2. Choose it</string>
     <string name="setup_choose_why">Keep your other keyboard turned on. Android needs it until you unlock the phone after a restart.</string>
     <string name="setup_done">It\'s your keyboard now.</string>
@@ -16,9 +16,9 @@
     <string name="setting_vibrate">Vibrate on key press</string>
     <string name="setting_swipe">Swipe down on a key for its symbol</string>
     <string name="setting_learn">Learn the words I use and where my thumbs land</string>
-    <string name="setting_learn_why">New words count after three uses, and words you correct after speaking count after two. Nothing is learned from passwords or private browser tabs, and it all stays on this phone.</string>
+    <string name="setting_learn_why">New words count after three uses, and words you correct after speaking count after two. Nothing is learned from passwords or private browser tabs. If your Moonlight app is on this phone, it shares the words with your other devices.</string>
     <string name="forget">Forget everything learned</string>
-    <string name="forget_ask">Forget your words, what you corrected after speaking and where your thumbs land? This can\'t be undone.</string>
+    <string name="forget_ask">Forget your words, what you corrected after speaking and where your thumbs land? Your other devices forget the words too, the next time Moonlight reaches them. This can\'t be undone.</string>
     <string name="forget_yes">Forget</string>
     <string name="forget_done">Forgotten</string>
     <string name="speech_listening">Listening</string>
