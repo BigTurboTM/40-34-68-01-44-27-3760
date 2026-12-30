@@ -1,24 +1,15 @@
 package com.shanshan.keyboard.words;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
 
 /**
- * What a speech recognizer writes in place of what someone says, learned from how they correct it.
- * <p>
- * A correction counts after its second time, because the first may be a change of mind. Until then there is only a fingerprint
- * of it.
+ * What a speech recognizer writes in place of what someone says, learned from how they correct it. {@link LearnedWords} keeps
+ * that. A correction counts after its second time, because the first may be a change of mind.
  */
 final class HeardWords {
     /** A few words that were heard, and those that were meant. In lower case, with single spaces. */
@@ -36,17 +27,6 @@ final class HeardWords {
         }
     }
 
-    private static final class Known {
-        final String meant;
-        int count;
-
-        Known(String meant, int count) {
-            this.meant = meant;
-            this.count = count;
-        }
-    }
-
-    private static final int USES = 2, MAX_COUNT = 6, MAX_KNOWN = 1000, MAX_SEEN = 1000;
     /** How many words one correction can have. */
     private static final int MAX_WORDS = 3;
     /** Words that differ more than this don't sound alike, so something else was meant all along. */
@@ -61,46 +41,10 @@ final class HeardWords {
     private static final String[] ALIKE = {"aeiouy", "ckqgx", "szcx", "bp", "dt", "fv", "mn"};
     private static final String VOWELS = ALIKE[0] + "hw";
 
-    /** By what was heard. The oldest first. */
-    private final Map<String, Known> known = new LinkedHashMap<>();
-    /** Fingerprints of corrections that were made once. */
-    private final Map<Integer, Boolean> seen = new LinkedHashMap<>();
-    private String salt = UUID.randomUUID().toString();
+    private HeardWords() {
+    }
 
     // Learning
-
-    synchronized void learn(Correction correction) {
-        Known before = known.get(correction.heard);
-        if (before != null && before.meant.equals(correction.meant)) {
-            before.count = Math.min(MAX_COUNT, before.count + 1);
-            return;
-        }
-        int mark = LearnedWords.fingerprint(salt + correction);
-        if (seen.remove(mark) == null) {
-            seen.put(mark, true);
-            dropOldest(seen, MAX_SEEN);
-            return;
-        }
-        known.remove(correction.heard);
-        known.put(correction.heard, new Known(correction.meant, USES));
-        dropOldest(known, MAX_KNOWN);
-    }
-
-    /** Someone changed it back to what was heard. */
-    private void undo(String heard) {
-        Known wrong = known.get(heard);
-        if (wrong != null && --wrong.count < USES) {
-            known.remove(heard);
-        }
-    }
-
-    private static void dropOldest(Map<?, ?> map, int max) {
-        if (map.size() > max) {
-            Iterator<?> oldest = map.keySet().iterator();
-            oldest.next();
-            oldest.remove();
-        }
-    }
 
     /**
      * Learns from what became of some spoken words.
@@ -110,20 +54,21 @@ final class HeardWords {
      * @param before  the text in front of it at that time
      * @param field   the text of the field now
      */
-    synchronized void learn(String heard, String written, String before, String field) {
+    static void learn(LearnedWords learned, String heard, String written, String before, String field) {
         for (Correction correction : corrections(written, before, field)) {
+            // It may be the fix that was wrong
             String said = null;
-            for (Map.Entry<String, Known> entry : known.entrySet()) {
-                if (entry.getValue().meant.equals(correction.heard) && has(heard, entry.getKey())) {
-                    said = entry.getKey();
+            for (String words : learned.misheard()) {
+                if (correction.heard.equals(learned.meaning(words).words) && has(heard, words)) {
+                    said = words;
                 }
             }
             if (said == null) {
-                learn(correction);
+                learned.correct(correction.heard, correction.meant);
             } else if (said.equals(correction.meant)) {
-                undo(said);
+                learned.uncorrect(said);
             } else {
-                learn(new Correction(said, correction.meant));
+                learned.correct(said, correction.meant);
             }
         }
     }
@@ -324,7 +269,7 @@ final class HeardWords {
     static String own(String heard, float certainty, Collection<String> own, WordPredictor predictor) {
         String word = bare(heard).toLowerCase(Locale.ROOT);
         // Names and the like are often misheard as other rare words, but common words are mostly right
-        boolean isCommon = predictor.areCommon(List.of(word), COMMON);
+        boolean isCommon = predictor.areCommon(Collections.singletonList(word), COMMON);
         if (certainty >= (isCommon ? 0.4 : 0.9) || word.length() < 3 || own.contains(word)) {
             return heard;
         }
@@ -354,10 +299,7 @@ final class HeardWords {
      *
      * @param before the words in front of it, oldest first
      */
-    synchronized String fix(String heard, List<String> before, WordPredictor predictor) {
-        if (known.isEmpty()) {
-            return heard;
-        }
+    static String fix(LearnedWords learned, String heard, List<String> before, WordPredictor predictor) {
         List<String> parts = new ArrayList<>(Arrays.asList(heard.split(" ")));
         List<String> sentence = new ArrayList<>(before);
         for (int at = 0; at < parts.size(); at++) {
@@ -366,12 +308,12 @@ final class HeardWords {
                 String mark = mark(last);
                 String words = String.join(" ", parts.subList(at, at + count));
                 words = words.substring(0, words.length() - mark.length());
-                Known entry = known.get(words.toLowerCase(Locale.ROOT));
-                if (entry != null) {
+                LearnedWords.Meaning meaning = learned.meaning(words.toLowerCase(Locale.ROOT));
+                if (meaning != null) {
                     String next = mark.isEmpty() && at + count < parts.size() ? bare(parts.get(at + count)) : "";
-                    if (isLikely(words.toLowerCase(Locale.ROOT), entry, sentence, next.toLowerCase(Locale.ROOT), predictor)) {
+                    if (isLikely(words.toLowerCase(Locale.ROOT), meaning, sentence, next.toLowerCase(Locale.ROOT), predictor)) {
                         parts.subList(at, at + count).clear();
-                        parts.add(at, entry.meant + mark);
+                        parts.add(at, meaning.words + mark);
                         break;
                     }
                 }
@@ -381,11 +323,11 @@ final class HeardWords {
         return String.join(" ", parts);
     }
 
-    private static boolean isLikely(String heard, Known entry, List<String> before, String next, WordPredictor predictor) {
-        List<String> old = Arrays.asList(heard.split(" ")), now = Arrays.asList(entry.meant.split(" "));
+    private static boolean isLikely(String heard, LearnedWords.Meaning meaning, List<String> before, String next, WordPredictor predictor) {
+        List<String> old = Arrays.asList(heard.split(" ")), now = Arrays.asList(meaning.words.split(" "));
         // Between two common words, such as "there" and "their", what is around them decides
         double trust = predictor.areCommon(old, COMMON) && predictor.areCommon(now, COMMON)
-                ? entry.count - 4 : 3 + 0.7 * (entry.count - USES);
+                ? meaning.count - 4 : 3 + 0.7 * (meaning.count - LearnedWords.USES_OF_MEANING);
         // Rare in English doesn't mean rare for someone who has said it several times
         double least = predictor.chanceOfRank(COMMON);
         return chance(now, before, next, least, predictor) + trust
@@ -405,38 +347,5 @@ final class HeardWords {
             sentence.add(word);
         }
         return next.isEmpty() ? chance : chance + predictor.chances(sentence, Collections.singletonList(next))[0];
-    }
-
-    // Files
-
-    synchronized JSONObject toJson() throws JSONException {
-        JSONObject words = new JSONObject(), marks = new JSONObject();
-        for (Map.Entry<String, Known> entry : known.entrySet()) {
-            words.put(entry.getKey(), new JSONObject().put("meant", entry.getValue().meant).put("count", entry.getValue().count));
-        }
-        for (Integer mark : seen.keySet()) {
-            marks.put(mark.toString(), true);
-        }
-        return new JSONObject().put("salt", salt).put("known", words).put("seen", marks);
-    }
-
-    synchronized void read(JSONObject json) throws JSONException {
-        forget();
-        salt = json.getString("salt");
-        JSONObject words = json.getJSONObject("known");
-        for (Iterator<String> i = words.keys(); i.hasNext(); ) {
-            String heard = i.next();
-            JSONObject entry = words.getJSONObject(heard);
-            known.put(heard, new Known(entry.getString("meant"), entry.getInt("count")));
-        }
-        for (Iterator<String> i = json.getJSONObject("seen").keys(); i.hasNext(); ) {
-            seen.put(Integer.valueOf(i.next()), true);
-        }
-    }
-
-    synchronized void forget() {
-        known.clear();
-        seen.clear();
-        salt = UUID.randomUUID().toString();
     }
 }

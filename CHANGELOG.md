@@ -2,6 +2,14 @@
 
 What changed in how the keyboard behaves, for projects that keep their own copy. The details are in `docs/behavior.md`.
 
+## 0.2.18
+
+- **One memory with Moonlight.** Moonlight on the same phone swaps learned words with this app, and brings them to the PCs and the
+  other devices. Corrections after speaking are part of the learned words now, and known ones are kept. Forgetting words forgets
+  them everywhere.
+- **Speech for Moonlight.** Its keyboard can send sound to the speech model of this app and gets the words back, without a network.
+  Both are described in `docs/sharing.md`, and only work for apps with the same key.
+
 ## 0.2.17
 
 - **Speech between words.** Words that are spoken in front of another word get a space behind them, too.

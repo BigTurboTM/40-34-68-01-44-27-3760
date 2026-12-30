@@ -19,10 +19,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import ai.onnxruntime.OrtException;
 
-/** The speech model that comes with the app, and the microphone. */
+/** The speech model that comes with the app, and the microphone. It is too big to be there twice, so there is only one of these. */
 final class SpeechModel {
     private static final String TAG = "SpeechModel", FOLDER = "speech/";
     /** It takes two or three seconds to load, but too much memory to keep it for long. */
@@ -30,44 +32,48 @@ final class SpeechModel {
     /** More are slower, because phones only have a few quick cores. */
     private static final int THREADS = 4;
 
+    private static SpeechModel instance;
+
     private final Context context;
-    /** Loads and closes the model. Made at the first use. */
-    private Handler closer;
+    /** Closes the model. */
+    private final Handler closer;
+    private final AtomicInteger listening = new AtomicInteger();
     private final Runnable close = this::close;
     private Recognizer recognizer;
 
-    SpeechModel(Context context) {
-        this.context = context;
+    static synchronized SpeechModel get(Context context) {
+        if (instance == null) {
+            instance = new SpeechModel(context.getApplicationContext());
+        }
+        return instance;
     }
 
-    /** Starts listening. Call {@link #release} after it. */
+    private SpeechModel(Context context) {
+        this.context = context;
+        HandlerThread thread = new HandlerThread("Speech model");
+        thread.start();
+        closer = new Handler(thread.getLooper());
+    }
+
+    /** Starts listening to the microphone. Call {@link #release} after it. */
     Ear listen(Ear.Listener listener) {
-        if (closer == null) {
-            HandlerThread thread = new HandlerThread("Speech model");
-            thread.start();
-            closer = new Handler(thread.getLooper());
-        }
+        return listen(MicrophoneSound::new, listener);
+    }
+
+    /** Starts listening to something else. Call {@link #release} after it. */
+    Ear listen(Callable<Ear.Sound> sound, Ear.Listener listener) {
+        listening.incrementAndGet();
         closer.removeCallbacks(close);
         Ear ear = new Ear(this::load, () -> new VoiceDetector(map("silero_vad.onnx")), listener);
-        ear.start(MicrophoneSound::new);
+        ear.start(sound);
         return ear;
     }
 
-    /** The model isn't needed for now. */
+    /** One of those who listened doesn't need the model for now. */
     void release() {
-        if (closer != null) {
-            closer.removeCallbacks(close);
-            closer.postDelayed(close, KEEP_MS);
-        }
-    }
-
-    void stop() {
-        if (closer != null) {
-            closer.removeCallbacks(close);
-            closer.post(close);
-            closer.getLooper().quitSafely();
-            closer = null;
-        }
+        listening.decrementAndGet();
+        closer.removeCallbacks(close);
+        closer.postDelayed(close, KEEP_MS);
     }
 
     private synchronized Recognizer load() throws IOException, OrtException {
@@ -82,7 +88,7 @@ final class SpeechModel {
     }
 
     private synchronized void close() {
-        if (recognizer != null) {
+        if (recognizer != null && listening.get() == 0) {
             try {
                 recognizer.close();
             } catch (OrtException e) {

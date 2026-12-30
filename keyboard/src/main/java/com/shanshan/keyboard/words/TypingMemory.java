@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
@@ -24,9 +25,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * What this device knows about typing: the dictionary, which words follow each other in English, what its user has typed,
- * where the user's thumbs land, and what the user's speech is mistaken for. The last three are kept in files. Nothing of it may
- * ever get into the log.
+ * What this device knows about typing: the dictionary, which words follow each other in English, what its user has typed
+ * and corrected after speaking, and where the user's thumbs land. The last two are kept in files. Nothing of it may ever get into
+ * the log.
  */
 public final class TypingMemory {
     private static final String TAG = "TypingMemory";
@@ -36,10 +37,11 @@ public final class TypingMemory {
 
     private final Context context;
     // Never part of a backup by Android, which would take them to Google's servers
-    private final AtomicFile wordsFile, aimFile, heardFile;
+    private final AtomicFile wordsFile, aimFile;
+    /** Corrections after speaking were in a file of their own until version 0.2.17. */
+    private final File oldHeardFile;
     private final ScheduledExecutorService saver = startWorker("Typing memory");
     private final Aim aim = new Aim();
-    private final HeardWords heardWords = new HeardWords();
 
     private volatile WordFixer fixer;
     private volatile WordPredictor predictor;
@@ -59,7 +61,7 @@ public final class TypingMemory {
         this.context = context;
         wordsFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "learned-words.json"));
         aimFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "thumbs.json"));
-        heardFile = new AtomicFile(new File(context.getNoBackupFilesDir(), "heard-words.json"));
+        oldHeardFile = new File(context.getNoBackupFilesDir(), "heard-words.json");
     }
 
     private static ScheduledExecutorService startWorker(String name) {
@@ -87,10 +89,13 @@ public final class TypingMemory {
             WordPredictor newPredictor = new WordPredictor(new WordModel(model), newLearned);
             newFixer.setContext(newLearned, newPredictor);
             readAim();
-            readHeard();
+            boolean isOld = takeOverHeard(newLearned);
             learned = newLearned;
             fixer = newFixer;
             predictor = newPredictor;
+            if (isOld && save()) {
+                oldHeardFile.delete();
+            }
         } catch (IOException e) {
             Log.w(TAG, "No suggestions, the words can't be read", e);
         }
@@ -118,14 +123,21 @@ public final class TypingMemory {
         }
     }
 
-    private void readHeard() {
+    /** Returns whether there were any. */
+    private boolean takeOverHeard(LearnedWords into) {
+        if (!oldHeardFile.exists()) {
+            return false;
+        }
         try {
-            if (heardFile.getBaseFile().exists()) {
-                heardWords.read(new JSONObject(new String(heardFile.readFully(), StandardCharsets.UTF_8)));
+            JSONObject known = new JSONObject(new String(new AtomicFile(oldHeardFile).readFully(), StandardCharsets.UTF_8)).getJSONObject("known");
+            for (Iterator<String> i = known.keys(); i.hasNext(); ) {
+                String heard = i.next();
+                into.takeOver(heard, known.getJSONObject(heard).getString("meant"), known.getJSONObject(heard).getInt("count"));
             }
         } catch (IOException | JSONException e) {
             Log.w(TAG, "The corrected speech can't be read: " + e.getClass().getSimpleName());
         }
+        return true;
     }
 
     public boolean isLoaded() {
@@ -214,15 +226,34 @@ public final class TypingMemory {
         }
         List<String> last = HeardWords.words(before);
         last = last.subList(Math.max(0, last.size() - 2), last.size());
-        return heardWords.fix(String.join(" ", words), last, predictor);
+        return HeardWords.fix(learned, String.join(" ", words), last, predictor);
     }
 
-    /** Learns from corrections. See {@link HeardWords#learn(String, String, String, String)}. */
+    /** Learns from corrections. See {@link HeardWords#learn}. */
     public void learnSpeech(String heard, String written, String before, String field) {
         if (learned != null && learning) {
-            heardWords.learn(heard, written, before, field);
+            HeardWords.learn(learned, heard, written, before, field);
             saveSoon();
         }
+    }
+
+    // Other devices
+
+    /**
+     * Swaps learned words with another app of the user, which brings them to other devices. See {@link LearnedWords#answer}. It
+     * takes a moment, so don't call it on the main thread.
+     *
+     * @return the answer, or null if there are no words
+     */
+    public String swap(String message) throws JSONException {
+        load();
+        if (learned == null) {
+            return null;
+        }
+        String answer = learned.answer(message);
+        saveSoon();
+        saveNow();
+        return answer;
     }
 
     // Files
@@ -241,19 +272,21 @@ public final class TypingMemory {
         }
     }
 
-    void save() {
+    /** Returns whether everything is saved. */
+    boolean save() {
         synchronized (this) {
             saving = false;
         }
         if (learned == null) {
-            return;
+            return false;
         }
         try {
             write(wordsFile, learned.save());
             write(aimFile, aim.toJson().toString());
-            write(heardFile, heardWords.toJson().toString());
+            return true;
         } catch (IOException | JSONException e) {
             Log.w(TAG, "What was learned can't be saved: " + e.getClass().getSimpleName());
+            return false;
         }
     }
 
@@ -268,7 +301,7 @@ public final class TypingMemory {
         }
     }
 
-    /** Forgets everything that was learned. */
+    /** Forgets everything that was learned, also on other devices as soon as they hear about it. */
     public void forget() {
         aim.forget();
         saver.execute(this::forgetNow);
@@ -279,7 +312,6 @@ public final class TypingMemory {
         aim.forget();
         if (learned != null) {
             learned.forget();
-            heardWords.forget();
             save();
         }
     }

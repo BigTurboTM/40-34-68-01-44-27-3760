@@ -280,5 +280,9 @@ The 5 minutes are a guess.
 - A correction counts from the second time on. Until then there is only a fingerprint of it. Then the right words are written in
   place of the wrong ones where they fit between the words around them. That takes little for a rare word, and more between two
   common ones, such as "there" and "their". Changing it back takes one use away.
-- Learned words, corrections and landings stay on the device. They are in no backup, and typed text and learned words never get into a log.
-- There is a switch that stops learning, and a button that forgets everything.
+- Learned words, corrections and landings are in no backup by Android, and typed text and learned words never get into a log.
+- **Learned words and corrections are shared with Moonlight**, if it is on this phone and signed with the same key. It brings them to
+  the PCs and the user's other devices, and theirs back. The keyboard works without it, and has no access to the internet itself.
+  What was only typed or corrected once, and landings, stay on the phone. See `docs/sharing.md`.
+- There is a switch that stops learning, and a button that forgets everything. Words that are forgotten on one device are forgotten
+  on all of them.

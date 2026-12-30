@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -27,11 +28,16 @@ import java.util.function.Predicate;
  * What someone types can hold secrets. A word that isn't in the dictionary only counts after its third use,
  * and words in a row after their second. Until then there is only a short fingerprint of them, which many
  * other words share, and it doesn't leave the device.
+ * <p>
+ * It also knows what a speech recognizer hears in place of what someone says, see {@link HeardWords}.
  */
 final class LearnedWords {
     /** Stands for what is before the first word of a sentence. */
     static final String START = "^";
     private static final int USES_OF_NEW_WORD = 3, USES_OF_ROW = 2;
+    static final int USES_OF_MEANING = 2;
+    /** More don't make it any surer. */
+    private static final int MAX_USES_OF_MEANING = 6;
     private static final int MAX_LENGTH = 20;
     /** After this many words, all counts are halved, so that old habits fade. */
     private static final int MAX_TOTAL = 200000;
@@ -48,6 +54,18 @@ final class LearnedWords {
         }
     }
 
+    /** What someone means when a speech recognizer hears something else. */
+    static final class Meaning {
+        final String words;
+        /** How often they said so. */
+        final int count;
+
+        private Meaning(String words, int count) {
+            this.words = words;
+            this.count = count;
+        }
+    }
+
     private static final class Part {
         final String id;
         int epoch;
@@ -58,6 +76,11 @@ final class LearnedWords {
         final Map<String, String> forms = new HashMap<>();
         /** By the one or two words before, with a space between them. */
         final Map<String, Followers> after = new HashMap<>();
+        /**
+         * What was meant when a speech recognizer heard something, and how often. That can be below 0, because a device can only
+         * take back in its own part what others have counted.
+         */
+        final Map<String, Map<String, Integer>> heard = new HashMap<>();
 
         Part(String id, int epoch, long revision) {
             this.id = id;
@@ -80,6 +103,14 @@ final class LearnedWords {
                 read(rows.getJSONObject(before), followers);
                 after.put(before, followers);
             }
+            // Older versions don't have it
+            JSONObject meanings = json.optJSONObject("heard");
+            for (Iterator<String> i = meanings == null ? Collections.emptyIterator() : meanings.keys(); i.hasNext(); ) {
+                String words = i.next();
+                Followers meant = new Followers();
+                read(meanings.getJSONObject(words), meant);
+                heard.put(words, meant.counts);
+            }
         }
 
         private static void read(JSONObject json, Followers into) throws JSONException {
@@ -94,8 +125,13 @@ final class LearnedWords {
             for (Map.Entry<String, Followers> row : after.entrySet()) {
                 rows.put(row.getKey(), new JSONObject(row.getValue().counts));
             }
+            JSONObject meanings = new JSONObject();
+            for (Map.Entry<String, Map<String, Integer>> words : heard.entrySet()) {
+                meanings.put(words.getKey(), new JSONObject(words.getValue()));
+            }
             return new JSONObject().put("id", id).put("epoch", epoch).put("revision", revision)
-                    .put("words", new JSONObject(words.counts)).put("forms", new JSONObject(forms)).put("after", rows);
+                    .put("words", new JSONObject(words.counts)).put("forms", new JSONObject(forms)).put("after", rows)
+                    .put("heard", meanings);
         }
 
         boolean isNewerThan(Part other) {
@@ -182,6 +218,11 @@ final class LearnedWords {
                     followers.add(word.getKey(), word.getValue());
                 }
             }
+            for (Map.Entry<String, Map<String, Integer>> heard : part.heard.entrySet()) {
+                for (Map.Entry<String, Integer> meant : heard.getValue().entrySet()) {
+                    all.heard.computeIfAbsent(heard.getKey(), key -> new HashMap<>()).merge(meant.getKey(), meant.getValue(), Integer::sum);
+                }
+            }
         }
     }
 
@@ -254,6 +295,69 @@ final class LearnedWords {
         }
     }
 
+    /** Someone changed a few words that a speech recognizer heard into others. It counts from the second time on. */
+    synchronized void correct(String heard, String meant) {
+        Map<String, Integer> known = all.heard.get(heard);
+        Integer counted = known == null ? null : known.get(meant);
+        int count = counted == null ? 0 : counted;
+        if (count >= USES_OF_MEANING) {
+            if (count < MAX_USES_OF_MEANING) {
+                addMeaning(heard, meant, 1);
+            }
+        } else if (isEnough("heard " + heard + " > " + meant, USES_OF_MEANING)) {
+            // It takes the place of what was meant before
+            for (Map.Entry<String, Integer> other : new ArrayList<>(known == null ? Collections.emptySet() : known.entrySet())) {
+                if (!other.getKey().equals(meant) && other.getValue() > 0) {
+                    addMeaning(heard, other.getKey(), -other.getValue());
+                }
+            }
+            addMeaning(heard, meant, USES_OF_MEANING - count);
+        }
+    }
+
+    /** Someone changed them back. */
+    synchronized void uncorrect(String heard) {
+        Meaning wrong = meaning(heard);
+        if (wrong != null) {
+            addMeaning(heard, wrong.words, wrong.count > USES_OF_MEANING ? -1 : -wrong.count);
+        }
+    }
+
+    private void addMeaning(String heard, String meant, int count) {
+        own.heard.computeIfAbsent(heard, key -> new HashMap<>()).merge(meant, count, Integer::sum);
+        all.heard.computeIfAbsent(heard, key -> new HashMap<>()).merge(meant, count, Integer::sum);
+        own.revision++;
+    }
+
+    /** What someone means when a speech recognizer hears this, or null if nothing is known. All in lower case. */
+    synchronized Meaning meaning(String heard) {
+        String best = null;
+        int most = USES_OF_MEANING - 1;
+        Map<String, Integer> known = all.heard.get(heard);
+        if (known != null) {
+            for (Map.Entry<String, Integer> meant : known.entrySet()) {
+                int count = meant.getValue();
+                // Always the same one if devices don't agree
+                if (count > most || count == most && best != null && meant.getKey().compareTo(best) < 0) {
+                    best = meant.getKey();
+                    most = count;
+                }
+            }
+        }
+        return best == null ? null : new Meaning(best, Math.min(most, MAX_USES_OF_MEANING));
+    }
+
+    /** Everything that is heard wrong. */
+    synchronized List<String> misheard() {
+        List<String> words = new ArrayList<>();
+        for (String heard : all.heard.keySet()) {
+            if (meaning(heard) != null) {
+                words.add(heard);
+            }
+        }
+        return words;
+    }
+
     private void addWord(String word, int count) {
         own.words.add(word, count);
         all.words.add(word, count);
@@ -274,7 +378,14 @@ final class LearnedWords {
 
     /** Notes one more use, and forgets about it once there were enough. */
     private boolean isEnough(String text, int uses) {
-        int mark = fingerprint(salt + text);
+        int mark;
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest((salt + text).getBytes(StandardCharsets.UTF_8));
+            // Short enough that other words have the same one, long enough that they are rarely typed
+            mark = (hash[0] & 0xFF) << 16 | (hash[1] & 0xFF) << 8 | hash[2] & 0xFF;
+        } catch (NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
         Integer before = seen.remove(mark);
         int count = before == null ? 1 : before + 1;
         if (count >= uses) {
@@ -287,16 +398,6 @@ final class LearnedWords {
             oldest.remove();
         }
         return false;
-    }
-
-    /** Short enough that other words have the same one, long enough that they are rarely typed. */
-    static int fingerprint(String text) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return (hash[0] & 0xFF) << 16 | (hash[1] & 0xFF) << 8 | hash[2] & 0xFF;
-        } catch (NoSuchAlgorithmException e) {
-            throw new AssertionError(e);
-        }
     }
 
     private boolean isOrdinary(String word) {
@@ -327,7 +428,7 @@ final class LearnedWords {
     synchronized List<String> rareWords(WordPredictor predictor) {
         List<String> words = new ArrayList<>();
         for (String word : all.words.counts.keySet()) {
-            if (!predictor.areCommon(List.of(word), HeardWords.COMMON)) {
+            if (!predictor.areCommon(Collections.singletonList(word), HeardWords.COMMON)) {
                 words.add(word);
             }
         }
@@ -382,11 +483,24 @@ final class LearnedWords {
      */
     synchronized String receive(String answer) throws JSONException {
         JSONObject json = new JSONObject(answer);
-        int epoch = json.getInt("epoch");
+        takeIn(json.getInt("epoch"), json.getJSONArray("parts"));
+
+        JSONArray wanted = json.getJSONArray("wanted"), sent = new JSONArray();
+        Map<String, Part> known = new HashMap<>(others);
+        known.put(own.id, own);
+        for (int i = 0; i < wanted.length(); i++) {
+            Part part = known.get(wanted.getString(i));
+            if (part != null) {
+                sent.put(part.toJson());
+            }
+        }
+        return sent.length() == 0 ? null : new JSONObject().put("epoch", own.epoch).put("parts", sent).toString();
+    }
+
+    private void takeIn(int epoch, JSONArray parts) throws JSONException {
         if (epoch > own.epoch) {
             startEpoch(epoch);
         }
-        JSONArray parts = json.getJSONArray("parts");
         for (int i = 0; i < parts.length(); i++) {
             Part part = new Part(parts.getJSONObject(i));
             if (part.epoch != own.epoch) {
@@ -404,17 +518,42 @@ final class LearnedWords {
         if (parts.length() > 0) {
             addUp();
         }
+    }
 
-        JSONArray wanted = json.getJSONArray("wanted"), sent = new JSONArray();
-        Map<String, Part> known = new HashMap<>(others);
-        known.put(own.id, own);
-        for (int i = 0; i < wanted.length(); i++) {
-            Part part = known.get(wanted.getString(i));
-            if (part != null) {
-                sent.put(part.toJson());
+    /**
+     * The other side of {@link #ask} and {@link #receive}, for an app on this device that brings the words to other devices.
+     *
+     * @param message the first or second one
+     */
+    synchronized String answer(String message) throws JSONException {
+        JSONObject json = new JSONObject(message);
+        int epoch = json.getInt("epoch");
+        JSONArray parts = json.optJSONArray("parts");
+        takeIn(epoch, parts == null ? new JSONArray() : parts);
+
+        JSONArray newer = new JSONArray(), wanted = new JSONArray();
+        JSONObject revisions = json.optJSONObject("revisions");
+        if (revisions != null) {
+            Map<String, Part> known = new HashMap<>(others);
+            known.put(own.id, own);
+            for (Part part : known.values()) {
+                if (epoch < own.epoch || part.revision > revisions.optLong(part.id, -1)) {
+                    newer.put(part.toJson());
+                }
+            }
+            for (Iterator<String> i = revisions.keys(); epoch == own.epoch && i.hasNext(); ) {
+                String id = i.next();
+                if (!known.containsKey(id) || known.get(id).revision < revisions.getLong(id)) {
+                    wanted.put(id);
+                }
             }
         }
-        return sent.length() == 0 ? null : new JSONObject().put("epoch", own.epoch).put("parts", sent).toString();
+        return new JSONObject().put("epoch", own.epoch).put("parts", newer).put("wanted", wanted).toString();
+    }
+
+    /** Takes over a correction that was counted before, see {@link HeardWords}. */
+    synchronized void takeOver(String heard, String meant, int count) {
+        addMeaning(heard, meant, Math.min(count, MAX_USES_OF_MEANING));
     }
 
     synchronized boolean isEmpty() {

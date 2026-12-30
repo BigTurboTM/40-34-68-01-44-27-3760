@@ -52,7 +52,7 @@ public final class KeyboardService extends InputMethodService {
                 view.showSuggestions();
             }
         });
-        speechModel = new SpeechModel(this);
+        speechModel = SpeechModel.get(this);
         speech = new FieldSpeech(this, memory, words, worker);
         dictation = new Dictation(this, words, speech, new Dictation.Listening() {
             @Override
@@ -101,7 +101,6 @@ public final class KeyboardService extends InputMethodService {
     public void onDestroy() {
         dictation.interrupt();
         speech.finish();
-        speechModel.stop();
         words.finish();
         clipboard.stop();
         Settings.of(this).unregisterOnSharedPreferenceChangeListener(onSetting);

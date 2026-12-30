@@ -197,4 +197,42 @@ public class LearnedWordsTest {
         assertTrue(count(thor, "home") < 100000);
         assertNotNull(thor.words());
     }
+
+    private static void swap(LearnedWords one, LearnedWords other) throws JSONException {
+        String more = one.receive(other.answer(one.ask()));
+        if (more != null) {
+            one.receive(other.answer(more));
+        }
+    }
+
+    /** The same as with a PC, for another app on this device. */
+    @Test
+    public void answersAnotherApp() throws JSONException {
+        LearnedWords app = new LearnedWords(DICTIONARY::contains);
+        for (int i = 0; i < 3; i++) {
+            thor.learn(Arrays.asList("open"), "zorblax");
+            flip.learn(Arrays.asList("the"), "kubectl");
+        }
+        swap(thor);
+        // The app brings the words of the Thor to this device, and those of this device back
+        swap(app);
+        swap(app, flip);
+        swap(app);
+        swap(thor);
+        assertEquals(3, count(flip, "zorblax"));
+        assertEquals(3, count(app, "kubectl"));
+        assertEquals(3, count(thor, "kubectl"));
+        assertNull("all is known", app.receive(flip.answer(app.ask())));
+
+        flip.forget();
+        swap(app, flip);
+        assertEquals(0, count(app, "zorblax"));
+        thor.forget();
+        thor.forget();
+        swap(thor);
+        swap(app);
+        swap(app, flip);
+        assertEquals(0, count(flip, "kubectl"));
+        assertNull(app.receive(flip.answer(app.ask())));
+    }
 }
